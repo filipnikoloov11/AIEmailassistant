@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    cpus: 1.0
+    mem_limit: 1g
+    environment:
+      - PORT=8000
+      - LITELLM_BASE_URL=${LITELLM_BASE_URL}
+      - LITELLM_API_KEY=${LITELLM_API_KEY}
+      - QWEN_MODEL=${QWEN_MODEL}
+    volumes:
+      - ./.stack-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
