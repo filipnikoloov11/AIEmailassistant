@@ -194,7 +194,7 @@
         <div class="dock">
           <div class="bar load-bar">
             <div class="left"><span class="spin" aria-hidden="true"></span><span>Везилка анализира...</span></div>
-            <div class="right"><span class="mono">clef + qwen4</span><button class="min-btn" id="btnToggleMin">–</button></div>
+            <div class="right"><span class="mono">Проверка...</span><button class="min-btn" id="btnToggleMin">–</button></div>
           </div>
         </div>`;
       shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
@@ -240,11 +240,11 @@
             <p class="summary">${esc(summary)}</p>
             ${flagsHtml}
             <div class="foot">
-              <div class="fb-lbl"><span>Оцени го AI одговорот (за тренинг)</span><span id="fbMsg" style="color:#046c4e;font-weight:600;"></span></div>
+              <div class="fb-lbl"><span>Дали проценката е точна?</span><span id="fbMsg" style="color:#046c4e;font-weight:600;"></span></div>
               <div class="fb-row">
                 <button class="act" type="button" data-lbl="correct">Точно</button>
                 <button class="act" type="button" data-lbl="false_positive">Лажен аларм</button>
-                <button class="act" type="button" data-lbl="false_negative">Пропуштен фишинг</button>
+                <button class="act" type="button" data-lbl="false_negative">Пропуштена измама</button>
               </div>
               ${e.id ? `<button class="act danger" type="button" id="btnBlock">Блокирај испраќач</button>` : ""}
             </div>

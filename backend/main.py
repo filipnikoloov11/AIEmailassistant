@@ -319,7 +319,7 @@ async def batch_score_emails(req: BatchScoreRequest):
         results.append({
             "score": score,
             "verdict": verdict_from_score(score),
-            "reason": det_flags[0]["message"] if det_flags else "Нема детектирани фишинг индикатори",
+            "reason": det_flags[0]["message"] if det_flags else "Пораката изгледа безбедно",
         })
 
     return {"results": results}

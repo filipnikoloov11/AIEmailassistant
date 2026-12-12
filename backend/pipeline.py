@@ -427,17 +427,17 @@ def run_general_deterministic_checks(
             score = min(score, 1)
 
     if domain and ("xn--" in domain or any(domain.endswith(t) or t in domain for t in PHISH_TLDS)):
-        flags.append({"code": "SUSPICIOUS_DOMAIN", "severity": "critical", "message": f"Сомнителен или punycode домен на испраќачот ({domain})."})
+        flags.append({"code": "SUSPICIOUS_DOMAIN", "severity": "critical", "message": f"Сомнителна адреса на испраќачот ({domain}) — не изгледа како официјална компанија."})
         score = min(score, 2)
 
     if re.search(r"https?://\d{1,3}(?:\.\d{1,3}){3}", text_l):
-        flags.append({"code": "IP_URL", "severity": "critical", "message": "Пораката содржи линк со директна IP адреса (чест знак за фишинг)."})
+        flags.append({"code": "IP_URL", "severity": "critical", "message": "Пораката содржи сомнителен линк со бројки наместо вистинска веб-адреса — не кликајте."})
         score = min(score, 2)
 
     # Check if display name impersonates a major brand from an unrelated domain
     for brand in ("google", "paypal", "apple", "microsoft", "amazon", "evn", "ујп", "ujp", "банка", "bank"):
         if brand in s_name_l and domain and brand not in domain and domain not in TRUSTED_MAJOR_DOMAINS:
-            flags.append({"code": "BRAND_IMPERSONATION", "severity": "critical", "message": f"Можна измама: испраќачот се претставува како '{sender_name}' од неофицијален домен ({domain})."})
+            flags.append({"code": "BRAND_IMPERSONATION", "severity": "critical", "message": f"Внимание: се претставува како „{sender_name}“, но адресата ({domain}) не е официјална."})
             score = min(score, 2)
             break
 
@@ -447,7 +447,7 @@ def run_general_deterministic_checks(
         if domain in TRUSTED_MAJOR_DOMAINS:
             score = min(score, 8)
         else:
-            flags.append({"code": "PHISHING_LANGUAGE", "severity": "high", "message": f"Сомнителни фрази за притисок/фишинг: {', '.join(hit_phrases[:3])}."})
+            flags.append({"code": "PHISHING_LANGUAGE", "severity": "high", "message": "Пораката врши притисок за итно плаќање или внесување податоци."})
             score = min(score, 3 if len(hit_phrases) >= 2 else 4)
 
     if domain in TRUSTED_MAJOR_DOMAINS and not flags:
