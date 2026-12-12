@@ -186,6 +186,8 @@
     .btn-sm { padding: 5px 10px; font-size: 11.5px; }
 
     .scanning-box {
+      position: relative;
+      overflow: hidden;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-xs);
@@ -197,6 +199,30 @@
       gap: 10px;
       font-size: 12.5px;
       font-weight: 500;
+    }
+    .scanning-box::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2.5px;
+      width: 38%;
+      background: linear-gradient(90deg, transparent, var(--brand), var(--gold), transparent);
+      animation: vz-slide 1.2s ease-in-out infinite;
+    }
+    .vz-spinner {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--brand);
+      flex-shrink: 0;
+      animation: vz-spin 0.75s linear infinite;
+    }
+    @keyframes vz-spin { to { transform: rotate(360deg); } }
+    @keyframes vz-slide {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(320%); }
     }
 
     .verdict-card {

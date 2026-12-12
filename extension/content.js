@@ -145,6 +145,20 @@
         button.act.picked { background: #181414; color: #ffffff; border-color: #181414; }
         button.danger { color: #b61e32; border-color: #f5c2c9; background: #fdf1f2; width: 100%; }
         button.danger:hover:not(:disabled) { background: #d7263d; color: #ffffff; border-color: #d7263d; }
+        .spin {
+          width: 14px; height: 14px; border-radius: 50%;
+          border: 2px solid #dfd3c0; border-top-color: #d7263d;
+          flex-shrink: 0; animation: vzspin 0.75s linear infinite;
+        }
+        .load-bar { position: relative; overflow: hidden; }
+        .load-bar::after {
+          content: ""; position: absolute; left: 0; bottom: 0; height: 2.5px; width: 38%;
+          background: linear-gradient(90deg, transparent, #d7263d, #dcae10, transparent);
+          animation: vzslide 1.2s ease-in-out infinite;
+        }
+        @keyframes vzspin { to { transform: rotate(360deg); } }
+        @keyframes vzslide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+        @media (prefers-reduced-motion: reduce) { .spin, .load-bar::after { animation: none; } }
       </style>
     `;
 
@@ -178,8 +192,8 @@
     if (state.mode === "loading") {
       shadow.innerHTML = `${css}
         <div class="dock">
-          <div class="bar">
-            <div class="left">${shieldSvg}<span>Везилка анализира...</span></div>
+          <div class="bar load-bar">
+            <div class="left"><span class="spin" aria-hidden="true"></span><span>Везилка анализира...</span></div>
             <div class="right"><span class="mono">clef + qwen4</span><button class="min-btn" id="btnToggleMin">–</button></div>
           </div>
         </div>`;

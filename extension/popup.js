@@ -454,7 +454,7 @@ function renderInboxSummary(scoredRows) {
 
 async function autoScanCurrentTab() {
   const box = document.getElementById("resultContainer");
-  box.innerHTML = `<div class="scanning-box">${ICONS.scan}<span>Скенирање на активниот таб...</span></div>`;
+  box.innerHTML = `<div class="scanning-box"><span class="vz-spinner" aria-hidden="true"></span><span>Скенирање на активниот таб...</span></div>`;
 
   if (typeof chrome === "undefined" || !chrome.tabs) {
     box.innerHTML = `<div class="scanning-box">Отвори преку инсталираната екстензија.</div>`;
@@ -511,7 +511,7 @@ async function autoScanCurrentTab() {
       document.getElementById("subject").value = resp.subject || "";
       document.getElementById("body").value = resp.body || "";
 
-      box.innerHTML = `<div class="scanning-box">${ICONS.scan}<span>Qwen4 анализира: <strong class="mono">${esc(resp.sender_email || resp.subject)}</strong></span></div>`;
+      box.innerHTML = `<div class="scanning-box"><span class="vz-spinner" aria-hidden="true"></span><span>Везилка анализира: <strong class="mono">${esc(resp.sender_email || resp.subject)}</strong></span></div>`;
       const apiRes = await fetch(`${API_BASE}/api/emails/quick-check`, fetchOpts({
         method: "POST",
         headers: { "Content-Type": "application/json" },
