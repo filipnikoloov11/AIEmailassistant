@@ -361,10 +361,7 @@ function renderSingleResult(e, cached = false) {
         <p class="summary-text">${esc(summary)}</p>
         <div class="rec-bar"><strong>Препорака:</strong> ${esc(action)}</div>
         ${flagsHtml}
-        <div class="card-actions">
-          ${e.id ? `<button class="btn-danger btn-sm" id="btnQuarantineRes" type="button">Блокирај</button>` : ""}
-          <button class="btn-secondary btn-sm" style="flex:1;" id="btnOpenDash" type="button">Отвори во Конзола</button>
-        </div>
+        ${e.id ? `<div class="card-actions"><button class="btn-danger btn-sm" style="width:100%;" id="btnQuarantineRes" type="button">Блокирај</button></div>` : ""}
         <div class="fb-box">
           <div class="fb-title">
             <span>Оцени го AI одговорот (за тренинг)</span>
@@ -402,7 +399,6 @@ function renderSingleResult(e, cached = false) {
       }
     });
   }
-  document.getElementById("btnOpenDash").addEventListener("click", () => openUrl(API_BASE));
 }
 
 function renderInboxSummary(scoredRows) {
