@@ -233,14 +233,15 @@ function pageInjectBadgesFn(scoredRows) {
     if (!row || !isVisible(row)) continue;
 
     const s = Number(item.score || 5);
-    const bg = s <= 3 ? "#fef2f2" : s <= 6 ? "#fffbeb" : "#ecfdf5";
-    const fg = s <= 3 ? "#dc2626" : s <= 6 ? "#b45309" : "#047857";
-    const bd = s <= 3 ? "#fecaca" : s <= 6 ? "#fde68a" : "#a7f3d0";
+    // Vezilka AI palette: Crimson (#D7263D), Gold (#DCAE10), Forest (#046C4E); NO z-index so sticky header stays above!
+    const bg = s <= 3 ? "#fdf1f2" : s <= 6 ? "#fef9e7" : "#eef9f3";
+    const fg = s <= 3 ? "#b61e32" : s <= 6 ? "#8c6500" : "#046c4e";
+    const bd = s <= 3 ? "#f5c2c9" : s <= 6 ? "#ecd482" : "#b5e4cc";
 
     const badge = document.createElement("span");
     badge.className = "vz-injected-badge";
     badge.textContent = `${s}/10`;
-    badge.title = `Vezilka Mail Guard (${s}/10 · ${item.verdict}): ${item.reason}`;
+    badge.title = `Везилка Mail Guard (${s}/10): ${item.reason || item.verdict}`;
     badge.style.cssText = [
       `display:inline-flex`,
       `align-items:center`,
@@ -259,7 +260,6 @@ function pageInjectBadgesFn(scoredRows) {
       `border:1px solid ${bd}`,
       `white-space:nowrap`,
       `vertical-align:middle`,
-      `z-index:9999`,
     ].join(";");
 
     const slot =
@@ -352,11 +352,14 @@ function renderSingleResult(e, cached = false) {
       </div>
       <div class="verdict-body">
         <div class="sender-chip">
-          <span class="avatar">${esc(initialLetter(e.sender_name, e.sender_email))}</span>
-          <div style="min-width:0;">
-            <div style="font-weight:600; font-size:12.5px; color:var(--ink);">${esc(e.sender_name || e.sender_email)}</div>
-            <div class="meta-line">${esc(e.sender_email || "")} · ${esc(category)} · ${cached ? "cached" : "qwen4"}</div>
+          <div class="sender-left">
+            <span class="avatar">${esc(initialLetter(e.sender_name, e.sender_email))}</span>
+            <div style="min-width:0;">
+              <div style="font-weight:600; font-size:12.5px; color:var(--ink);">${esc(e.sender_name || e.sender_email)}</div>
+              <div class="meta-line">${esc(e.sender_email || "")}</div>
+            </div>
           </div>
+          <span class="cat-tag">${esc(category)}</span>
         </div>
         <p class="summary-text">${esc(summary)}</p>
         <div class="rec-bar"><strong>Препорака:</strong> ${esc(action)}</div>
@@ -532,7 +535,29 @@ async function autoScanCurrentTab() {
   }
 }
 
+function updateAlwaysOnUI(enabled) {
+  const toggle = document.getElementById("alwaysOnToggle");
+  const desc = document.getElementById("modeDesc");
+  if (toggle) toggle.checked = !!enabled;
+  if (desc) {
+    desc.textContent = enabled
+      ? "Активно — автоматски означува мејлови и прикажува AI панел при отворање."
+      : "Рачен режим — проверува кога ќе кликнеш на екстензијата.";
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get(["alwaysOn"], res => updateAlwaysOnUI(res && res.alwaysOn === true));
+    const toggle = document.getElementById("alwaysOnToggle");
+    if (toggle) {
+      toggle.addEventListener("change", () => {
+        const val = toggle.checked;
+        chrome.storage.local.set({ alwaysOn: val });
+        updateAlwaysOnUI(val);
+      });
+    }
+  }
   await checkHealth();
   await autoScanCurrentTab();
 

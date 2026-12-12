@@ -9,20 +9,24 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f6f6f4;
+      /* Authentic Vezilka AI palette (vezilka.ai) */
+      --bg: #fbf6ee;
       --surface: #ffffff;
-      --subtle: #efefec;
-      --border: #e4e4e0;
-      --border-strong: #d4d4cf;
-      --ink: #111315;
-      --ink-2: #3f444c;
-      --muted: #6c727c;
-      --btn: #111315;
-      --btn-hover: #272a30;
-      --safe-bg: #eefaf4; --safe-fg: #046c4e; --safe-bd: #b7e8d2; --safe-bar: #059669;
-      --warn-bg: #fef9ec; --warn-fg: #9a4a06; --warn-bd: #f7dc9b; --warn-bar: #d97706;
-      --crit-bg: #fef1f2; --crit-fg: #be123c; --crit-bd: #fbc5cc; --crit-bar: #e11d48;
-      --shadow-xs: 0 1px 2px rgba(17, 19, 21, 0.04);
+      --subtle: #f7f1e7;
+      --border: #ece3d3;
+      --border-strong: #dfd3c0;
+      --ink: #181414;
+      --ink-2: #4a423c;
+      --muted: #7a7067;
+      --brand: #d7263d;
+      --brand-dark: #b61e32;
+      --gold: #dcae10;
+      --btn: #181414;
+      --btn-hover: #2e2826;
+      --safe-bg: #eef9f3; --safe-fg: #046c4e; --safe-bd: #b5e4cc; --safe-bar: #059669;
+      --warn-bg: #fef9e7; --warn-fg: #8c6500; --warn-bd: #ecd482; --warn-bar: #dcae10;
+      --crit-bg: #fdf1f2; --crit-fg: #b61e32; --crit-bd: #f5c2c9; --crit-bar: #d7263d;
+      --shadow-xs: 0 1px 2px rgba(24, 20, 20, 0.05);
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -32,7 +36,7 @@
       padding: 0;
       width: 420px;
       min-width: 360px;
-      min-height: 530px;
+      min-height: 540px;
       font-family: var(--sans);
       background: var(--bg);
       color: var(--ink);
@@ -41,14 +45,17 @@
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
-    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; animation: none !important; }
     }
+
+    /* Signature 3px Vezilka Crimson top stitch */
     header {
       background: var(--surface);
+      border-top: 3px solid var(--brand);
       border-bottom: 1px solid var(--border);
-      padding: 12px 15px;
+      padding: 11px 15px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -59,19 +66,18 @@
       gap: 9px;
       font-weight: 700;
       font-size: 13.5px;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.015em;
       color: var(--ink);
     }
     .brand-mark {
       width: 24px;
       height: 24px;
       border-radius: 6px;
-      background: var(--ink);
+      background: var(--brand);
       color: #fff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: var(--shadow-xs);
     }
     .telemetry {
       display: inline-flex;
@@ -80,24 +86,70 @@
       font-family: var(--mono);
       font-size: 11px;
       color: var(--ink-2);
-      background: var(--bg);
+      background: var(--subtle);
       border: 1px solid var(--border);
       padding: 3px 8px;
       border-radius: 5px;
     }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: #059669; }
-    .dot.off { background: #e11d48; }
+    .dot.off { background: var(--brand); }
+
+    /* Always-On Control Strip */
+    .mode-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mode-info { min-width: 0; }
+    .mode-title { font-weight: 600; font-size: 12.5px; color: var(--ink); }
+    .mode-desc { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border-strong);
+      border-radius: 999px;
+      transition: background 0.18s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(24, 20, 20, 0.2);
+      transition: transform 0.18s ease;
+    }
+    .switch input:checked + .slider { background: var(--brand); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
 
     .panel { padding: 14px 15px; }
 
-    label {
+    label.field-lbl {
       display: block;
       font-size: 11px;
       font-weight: 600;
       color: var(--ink-2);
       margin: 10px 0 4px;
     }
-    input, textarea {
+    input[type="text"], input[type="email"], textarea {
       width: 100%;
       padding: 7px 10px;
       border: 1px solid var(--border-strong);
@@ -106,9 +158,8 @@
       font-size: 12.5px;
       color: var(--ink);
       background: var(--surface);
-      transition: border-color 0.15s ease;
     }
-    input:focus, textarea:focus { border-color: var(--ink); outline: none; }
+    input[type="text"]:focus, input[type="email"]:focus, textarea:focus { border-color: var(--brand); outline: none; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     button {
@@ -130,8 +181,8 @@
     .btn-primary:hover:not(:disabled) { background: var(--btn-hover); }
     .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
     .btn-secondary:hover:not(:disabled) { background: var(--subtle); }
-    .btn-danger { background: var(--surface); color: var(--crit-fg); border-color: var(--crit-bd); }
-    .btn-danger:hover:not(:disabled) { background: var(--crit-bg); }
+    .btn-danger { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+    .btn-danger:hover:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
     .btn-sm { padding: 5px 10px; font-size: 11.5px; }
 
     .scanning-box {
@@ -140,7 +191,7 @@
       box-shadow: var(--shadow-xs);
       color: var(--ink-2);
       border-radius: 8px;
-      padding: 16px;
+      padding: 15px;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -148,7 +199,6 @@
       font-weight: 500;
     }
 
-    /* Precision Verdict Instrument Card */
     .verdict-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -157,7 +207,7 @@
       overflow: hidden;
     }
     .verdict-strip {
-      padding: 12px 14px;
+      padding: 11px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -167,29 +217,26 @@
     .strip-warn { background: var(--warn-bg); color: var(--warn-fg); border-bottom-color: var(--warn-bd); }
     .strip-crit { background: var(--crit-bg); color: var(--crit-fg); border-bottom-color: var(--crit-bd); }
 
-    .verdict-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; letter-spacing: -0.01em; }
+    .verdict-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; }
     .score-cluster { display: flex; align-items: center; gap: 8px; }
     .meter { display: inline-flex; gap: 2px; align-items: center; }
-    .meter-seg { width: 4px; height: 13px; border-radius: 1.5px; background: rgba(17, 19, 21, 0.12); }
+    .meter-seg { width: 4px; height: 13px; border-radius: 1.5px; background: rgba(24, 20, 20, 0.12); }
     .meter-seg.on-safe { background: var(--safe-bar); }
     .meter-seg.on-warn { background: var(--warn-bar); }
     .meter-seg.on-crit { background: var(--crit-bar); }
-    .score-mono {
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-      font-weight: 700;
-      font-size: 13px;
-    }
+    .score-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
 
     .verdict-body { padding: 13px 14px; }
     .sender-chip {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 9px;
       padding-bottom: 10px;
       margin-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
+    .sender-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .avatar {
       width: 28px;
       height: 28px;
@@ -204,11 +251,16 @@
       justify-content: center;
       flex-shrink: 0;
     }
-    .meta-line {
-      font-family: var(--mono);
+    .meta-line { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-all; }
+    .cat-tag {
       font-size: 11px;
-      color: var(--muted);
-      word-break: break-all;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 4px;
+      flex-shrink: 0;
     }
     .summary-text { font-size: 12.5px; color: var(--ink); margin: 0 0 10px; line-height: 1.52; }
     .rec-bar {
@@ -226,8 +278,8 @@
 
     .fb-box { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); }
     .fb-title {
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 500;
       color: var(--muted);
       margin-bottom: 6px;
       display: flex;
@@ -247,7 +299,6 @@
     .fb-btn:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); background: var(--surface); }
     .fb-btn.picked { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-    /* Unified 3-cell hairline telemetry strip */
     .kpi-strip {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -260,7 +311,7 @@
     }
     .kpi-cell { padding: 9px 11px; border-right: 1px solid var(--border); }
     .kpi-cell:last-child { border-right: none; }
-    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 500; }
     .kpi-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; margin-top: 2px; }
     .kpi-crit { color: var(--crit-fg); }
     .kpi-warn { color: var(--warn-fg); }
@@ -271,7 +322,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       box-shadow: var(--shadow-xs);
-      max-height: 290px;
+      max-height: 270px;
       overflow-y: auto;
     }
     .inbox-item {
@@ -281,7 +332,6 @@
       padding: 9px 11px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
-      transition: background 0.12s ease;
     }
     .inbox-item:last-child { border-bottom: none; }
     .inbox-item:hover { background: var(--bg); }
@@ -321,7 +371,7 @@
       color: var(--muted);
     }
     a { color: var(--ink); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
-    a:hover { text-decoration: underline; }
+    a:hover { color: var(--brand); }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   </style>
 </head>
@@ -338,6 +388,18 @@
       <span id="statusText">checking</span>
     </div>
   </header>
+
+  <!-- Always On Toggle Bar -->
+  <div class="mode-bar">
+    <div class="mode-info">
+      <div class="mode-title">Always On заштита</div>
+      <div class="mode-desc" id="modeDesc">Рачен режим — проверува кога ќе кликнеш на екстензијата.</div>
+    </div>
+    <label class="switch" aria-label="Always On заштита">
+      <input type="checkbox" id="alwaysOnToggle" />
+      <span class="slider"></span>
+    </label>
+  </div>
 
   <div class="panel" id="panelScan">
     <div id="resultContainer">
@@ -356,25 +418,25 @@
       <form id="scanForm" style="margin-top:6px;">
         <div class="row2">
           <div>
-            <label for="sender_name">Испраќач</label>
+            <label class="field-lbl" for="sender_name">Испраќач</label>
             <input type="text" id="sender_name" placeholder="Google Security" />
           </div>
           <div>
-            <label for="sender_email">Е-пошта</label>
+            <label class="field-lbl" for="sender_email">Е-пошта</label>
             <input type="email" id="sender_email" placeholder="alert@example.com" />
           </div>
         </div>
-        <label for="subject">Наслов</label>
+        <label class="field-lbl" for="subject">Наслов</label>
         <input type="text" id="subject" required placeholder="Наслов на пораката" />
-        <label for="body">Содржина</label>
+        <label class="field-lbl" for="body">Содржина</label>
         <textarea id="body" rows="3" placeholder="Залепи текст од мејл..."></textarea>
-        <button type="submit" class="btn-primary" id="btnAnalyze">Анализирај со Qwen4</button>
+        <button type="submit" class="btn-primary" id="btnAnalyze">Анализирај порака</button>
       </form>
     </details>
   </div>
 
   <div class="footer-bar">
-    <span class="mono">scale 1–10</span>
+    <span class="mono">Vezilka AI</span>
     <a href="#" id="openFullApp">
       Конзола
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>

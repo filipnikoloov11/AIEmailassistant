@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Везилка Mail Guard AI",
-  "version": "1.1.0",
-  "description": "AI агент за детекција на фишинг, измами и безбедносна оценка (1-10) на секој мејл во Gmail, Outlook, Yahoo, Roundcube, Proton и секој веб-мејл.",
+  "name": "Везилка Mail Guard",
+  "version": "1.2.0",
+  "description": "AI заштита од фишинг и измами со Always On режим, автоматски безбедносни оценки (1-9) и inline AI анализа.",
   "icons": {
     "48": "icon48.png",
     "128": "icon128.png"
@@ -13,13 +13,38 @@
     "storage"
   ],
   "host_permissions": [
-    "http://127.0.0.1/*",
-    "http://localhost/*",
-    "https://*.reporun.finki.net.mk/*"
+    "https://*.reporun.finki.net.mk/*",
+    "https://mail.google.com/*",
+    "https://outlook.live.com/*",
+    "https://outlook.office.com/*",
+    "https://outlook.office365.com/*",
+    "https://mail.yahoo.com/*",
+    "https://mail.proton.me/*",
+    "https://mail.zoho.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*",
+        "https://mail.yahoo.com/*",
+        "https://mail.proton.me/*",
+        "https://mail.zoho.com/*",
+        "https://*.reporun.finki.net.mk/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Везилка Mail Guard AI",
+    "default_title": "Везилка Mail Guard",
     "default_icon": {
       "48": "icon48.png",
       "128": "icon128.png"

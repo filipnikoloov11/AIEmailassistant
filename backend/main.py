@@ -165,10 +165,13 @@ async def download_extension(browser: str = "default"):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(EXTENSION_DIR.iterdir()):
-            if p.is_file() and p.name not in ("README.md", "content.js"):
+            if p.is_file() and p.name != "README.md":
                 if p.name == "manifest.json" and browser.lower() in ("brave", "chrome", "edge"):
                     mf = json.loads(p.read_text(encoding="utf-8"))
                     mf["incognito"] = "split"
+                    # Chrome/Brave MV3 warns on Firefox-only background.scripts
+                    if isinstance(mf.get("background"), dict):
+                        mf["background"].pop("scripts", None)
                     zf.writestr("manifest.json", json.dumps(mf, ensure_ascii=False, indent=2))
                 else:
                     zf.write(p, arcname=p.name)
