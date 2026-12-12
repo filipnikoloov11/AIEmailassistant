@@ -304,8 +304,8 @@ async def call_clef(
             sc_ans = answers.get("safety_score", {})
             cat_ans = answers.get("category", {})
             raw_float = float(sc_ans.get("score", 0.5))
-            # Map [0.0, len(criteria)-1] = [0.0, 2.0] -> integer [1, 10]
-            mapped_score = max(1, min(10, int(round(1 + (raw_float / 2.0) * 9))))
+            # Map [0.0, len(criteria)-1] = [0.0, 2.0] -> integer [1, 9] (never claim 10/10 certainty)
+            mapped_score = max(1, min(9, int(round(1 + (raw_float / 2.0) * 8))))
             return {
                 "score": mapped_score,
                 "raw_score": round(raw_float, 4),

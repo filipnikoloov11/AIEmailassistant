@@ -544,7 +544,7 @@ async def analyze_general_email_live(
         combined_score = ai_score
 
     final_score = min(combined_score, det_score) if det_flags else combined_score
-    final_score = max(1, min(10, int(final_score)))
+    final_score = max(1, min(9, int(final_score)))
 
     combined_flags = [df["message"] for df in det_flags]
     for af in ai_flags:
