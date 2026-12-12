@@ -544,6 +544,9 @@ async def analyze_general_email_live(
         combined_score = ai_score
 
     final_score = min(combined_score, det_score) if det_flags else combined_score
+    # Keep safe/legitimate emails consistent with the initial inbox score (8/10 or 9/10)
+    if not det_flags and final_score >= 7 and (not clef_result or clef_result["score"] >= 7):
+        final_score = det_score
     final_score = max(1, min(9, int(final_score)))
 
     combined_flags = [df["message"] for df in det_flags]

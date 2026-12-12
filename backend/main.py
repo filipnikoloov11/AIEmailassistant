@@ -276,23 +276,30 @@ async def batch_score_emails(req: BatchScoreRequest):
     results = []
     with get_conn() as conn:
         db_rows = conn.execute(
-            "SELECT sender_email, subject, safety_score, safety_verdict, flags_json FROM emails WHERE status != 'deleted'"
+            "SELECT sender_name, sender_email, subject, safety_score, safety_verdict, flags_json FROM emails WHERE status != 'deleted'"
         ).fetchall()
         blocklist_rows = [dict(r) for r in conn.execute("SELECT entry_type, value, reason FROM blocklist").fetchall()]
 
-    db_index: dict[tuple[str, str], dict[str, Any]] = {}
+    db_by_email: dict[tuple[str, str], dict[str, Any]] = {}
+    db_by_name: dict[tuple[str, str], dict[str, Any]] = {}
     for r in db_rows:
         se = (r["sender_email"] or "").lower().strip()
+        sn = (r["sender_name"] or "").lower().strip()
         su = (r["subject"] or "").lower().strip()
         if se and su:
-            db_index[(se, su)] = dict(r)
+            db_by_email[(se, su)] = dict(r)
+        if sn and su:
+            db_by_name[(sn, su)] = dict(r)
 
     for item in req.items:
         se = item.sender_email.lower().strip()
+        sn = item.sender_name.lower().strip()
         su = item.subject.lower().strip()
 
-        # 1. Exact (sender_email + subject) cache match in DB
-        matched = db_index.get((se, su)) if (se and su) else None
+        # 1. Match already-analyzed email by (sender_email, subject) or (sender_name, subject)
+        matched = (db_by_email.get((se, su)) if (se and su) else None) or (
+            db_by_name.get((sn, su)) if (sn and su and not se) else None
+        )
         if matched:
             try:
                 flags = json.loads(matched.get("flags_json") or "[]")
