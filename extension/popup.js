@@ -1,4 +1,4 @@
-let API_BASE = "http://127.0.0.1:8000";
+let API_BASE = "https://team69--ajhak.reporun.finki.net.mk";
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({
