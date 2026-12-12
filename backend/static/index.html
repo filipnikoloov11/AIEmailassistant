@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Везилка Фактура AI — Асистент за е-пошта и фактури</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --safe-bg: #ecfdf5;
+      --safe-fg: #047857;
+      --safe-bd: #a7f3d0;
+      --warn-bg: #fffbeb;
+      --warn-fg: #b45309;
+      --warn-bd: #fde68a;
+      --crit-bg: #fef2f2;
+      --crit-fg: #b91c1c;
+      --crit-bd: #fecaca;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 58px;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      flex-shrink: 0;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .brand-badge {
+      background: #2563eb;
+      color: white;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1e293b;
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: #cbd5e1;
+      font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+    .dot.warn { background: #f59e0b; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 7px 13px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: white; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-warn { background: #d97706; color: white; }
+    .btn-warn:hover:not(:disabled) { background: #b45309; }
+    .btn-safe { background: #059669; color: white; }
+    .btn-safe:hover:not(:disabled) { background: #047857; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 350px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+    .nav-col {
+      background: #1e293b;
+      color: #cbd5e1;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+    }
+    .nav-section {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      padding: 12px 10px 4px;
+      font-weight: 700;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e2e8f0;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.08); }
+    .nav-item.active { background: #2563eb; color: white; font-weight: 600; }
+    .nav-count {
+      background: rgba(15, 23, 42, 0.35);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+
+    .list-col {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .list-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .email-list {
+      overflow-y: auto;
+      flex: 1;
+    }
+    .email-card {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .email-card:hover { background: var(--surface-alt); }
+    .email-card.selected { background: #eff6ff; border-left: 3px solid var(--primary); }
+    .email-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .sender-name {
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .email-subject {
+      font-size: 12.5px;
+      color: #334155;
+      margin-bottom: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .email-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .score-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+    .score-safe { background: var(--safe-bg); color: var(--safe-fg); border-color: var(--safe-bd); }
+    .score-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .score-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+
+    .detail-col {
+      overflow-y: auto;
+      padding: 18px 22px 40px;
+      background: var(--bg);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .banner {
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border: 1px solid;
+    }
+    .banner-safe { background: var(--safe-bg); border-color: var(--safe-bd); color: var(--safe-fg); }
+    .banner-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
+    .banner-crit { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit-fg); }
+
+    .banner-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .big-score {
+      font-size: 20px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .flag-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .action-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .split-review {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1200px) {
+      .split-review { grid-template-columns: 1fr; }
+    }
+    .invoice-preview {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      display: block;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    input[type="text"], input[type="number"], input[type="email"], textarea, select {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+    input:focus, textarea:focus { outline: 2px solid #93c5fd; border-color: var(--primary); }
+    .pp30-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+    }
+    .signoff-box {
+      border: 2px solid #cbd5e1;
+      background: #fff;
+    }
+    .signoff-box.locked {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+    .signoff-box.signed {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      margin: 10px 0;
+    }
+    .checkbox-row input { margin-top: 3px; width: auto; }
+    .ner-tag {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 5px;
+      margin-top: 4px;
+    }
+    pre.ocr-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 11.5px;
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
+      margin: 8px 0 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-alt); font-weight: 700; color: var(--muted); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 12px;
+      width: 560px;
+      max-width: 94vw;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: white;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 200;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Везилка Фактура AI</span>
+      <span class="brand-badge">AJ HACK 2026</span>
+    </div>
+    <div class="header-right">
+      <span class="status-pill" id="modelStatusPill">
+        <span class="dot"></span>
+        <span id="modelStatusText">Поврзување...</span>
+      </span>
+      <button class="btn-primary" onclick="openUploadModal()">+ Симулирај / Прикачи Е-пошта</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Navigation -->
+    <aside class="nav-col">
+      <div class="nav-section">Пошта и Фактури</div>
+      <div class="nav-item active" data-view="inbox" onclick="switchView('inbox')">
+        <span>Приемно сандаче</span><span class="nav-count" id="cnt-inbox">0</span>
+      </div>
+      <div class="nav-item" data-view="quarantined" onclick="switchView('quarantined')">
+        <span>Карантин (Измама)</span><span class="nav-count" id="cnt-quarantined">0</span>
+      </div>
+      <div class="nav-item" data-view="signed" onclick="switchView('signed')">
+        <span>Потпишани налози</span><span class="nav-count" id="cnt-signed">0</span>
+      </div>
+      <div class="nav-item" data-view="deleted" onclick="switchView('deleted')">
+        <span>Корпа (Trash)</span><span class="nav-count" id="cnt-deleted">0</span>
+      </div>
+
+      <div class="nav-section">Контрола и Ревизија</div>
+      <div class="nav-item" data-view="vendors" onclick="switchView('vendors')">
+        <span>Доверливи добавувачи</span><span class="nav-count" id="cnt-vendors">0</span>
+      </div>
+      <div class="nav-item" data-view="audit" onclick="switchView('audit')">
+        <span>Ревизорски дневник</span><span class="nav-count" id="cnt-audit">0</span>
+      </div>
+    </aside>
+
+    <!-- Middle Email List -->
+    <section class="list-col">
+      <div class="list-header">
+        <span id="listTitle">Приемно сандаче</span>
+        <button class="btn-secondary btn-sm" onclick="refreshAll()">Освежи</button>
+      </div>
+      <div class="email-list" id="emailList"></div>
+    </section>
+
+    <!-- Right Workspace -->
+    <main class="detail-col" id="detailPane">
+      <div class="card" style="text-align:center; padding:48px 20px; color:var(--muted);">
+        Изберете порака од листата за преглед на фактурата, AI безбедносна оценка и потпис.
+      </div>
+    </main>
+  </div>
+
+  <!-- Upload / Simulate Email Modal -->
+  <div class="modal-backdrop" id="uploadModal">
+    <div class="modal">
+      <div class="card-title">
+        <span>Симулирај / Прикачи Е-пошта со Фактура</span>
+        <button class="btn-secondary btn-sm" onclick="closeUploadModal()">✕</button>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); margin-top:0;">
+        Системот ќе изврши реален OCR (<code>paddleocr-v8</code> → fallback <code>dots.mocr</code>),
+        извлекување и проценка на ризик со <code>qwen4</code>, и детерминистички проверки.
+      </p>
+      <form id="uploadForm" onsubmit="submitIngest(event)">
+        <div class="form-grid">
+          <div class="field">
+            <label>Име на испраќач</label>
+            <input type="text" name="sender_name" required placeholder="пр. ЕВН Македонија" />
+          </div>
+          <div class="field">
+            <label>Е-пошта на испраќач</label>
+            <input type="email" name="sender_email" required placeholder="fakturi@vendor.mk" />
+          </div>
+          <div class="field full">
+            <label>Наслов (Subject)</label>
+            <input type="text" name="subject" required placeholder="Фактура бр. 2026-001 за декември" />
+          </div>
+          <div class="field full">
+            <label>Текст на пораката (Body)</label>
+            <textarea name="body" rows="4" placeholder="Почитувани, во прилог е фактурата..."></textarea>
+          </div>
+          <div class="field full">
+            <label>Прилог — Фактура (PNG, JPG или PDF)</label>
+            <input type="file" name="file" accept="image/png,image/jpeg,image/webp,application/pdf" />
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+          <button type="button" class="btn-secondary" onclick="closeUploadModal()">Откажи</button>
+          <button type="submit" class="btn-primary" id="uploadSubmitBtn">Анализирај со AI</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let currentView = "inbox";
+    let emails = [];
+    let selectedEmailId = null;
+    let selectedDetail = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3500);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function scoreClass(score) {
+      if (score <= 3) return "crit";
+      if (score <= 6) return "warn";
+      return "safe";
+    }
+
+    function fmtNum(n) {
+      const v = Number(n || 0);
+      return isNaN(v) ? "0.00" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function loadStatus() {
+      try {
+        const st = await api("/api/status");
+        document.getElementById("cnt-inbox").textContent = st.counts.inbox;
+        document.getElementById("cnt-quarantined").textContent = st.counts.quarantined;
+        document.getElementById("cnt-signed").textContent = st.counts.signed;
+        document.getElementById("cnt-deleted").textContent = st.counts.deleted;
+        document.getElementById("cnt-vendors").textContent = st.counts.trusted_vendors;
+        document.getElementById("cnt-audit").textContent = st.counts.audit_events;
+
+        const mCount = (st.available_models || []).length;
+        document.getElementById("modelStatusText").textContent =
+          `${st.qwen_model} · ${mCount} модели активни`;
+      } catch (e) {
+        document.getElementById("modelStatusText").textContent = "Офлајн режим";
+      }
+    }
+
+    async function switchView(view) {
+      currentView = view;
+      document.querySelectorAll(".nav-item").forEach(el => {
+        el.classList.toggle("active", el.dataset.view === view);
+      });
+      const titles = {
+        inbox: "Приемно сандаче",
+        quarantined: "Карантин (Измама)",
+        signed: "Потпишани налози",
+        deleted: "Корпа (Trash)",
+        vendors: "Доверливи добавувачи",
+        audit: "Ревизорски дневник",
+      };
+      document.getElementById("listTitle").textContent = titles[view] || view;
+
+      if (view === "vendors") {
+        await renderVendorsView();
+        return;
+      }
+      if (view === "audit") {
+        await renderAuditView();
+        return;
+      }
+      await loadEmails(view);
+    }
+
+    async function loadEmails(status) {
+      const data = await api(`/api/emails?status=${status}`);
+      emails = data.emails || [];
+      renderEmailList();
+      if (emails.length > 0) {
+        const stillExists = emails.some(e => e.id === selectedEmailId);
+        await selectEmail(stillExists ? selectedEmailId : emails[0].id);
+      } else {
+        selectedEmailId = null;
+        document.getElementById("detailPane").innerHTML = `
+          <div class="card" style="text-align:center; padding:48px 20px; color:var(--muted);">
+            Нема пораки во оваа папка.
+          </div>`;
+      }
+    }
+
+    function renderEmailList() {
+      const list = document.getElementById("emailList");
+      if (!emails.length) {
+        list.innerHTML = `<div style="padding:24px; text-align:center; color:var(--muted); font-size:13px;">Празно</div>`;
+        return;
+      }
+      list.innerHTML = emails.map(e => {
+        const cls = scoreClass(e.safety_score);
+        const total = e.extracted?.total_amount ? `${fmtNum(e.extracted.total_amount)} ${esc(e.extracted.currency || 'MKD')}` : "";
+        return `
+          <div class="email-card ${e.id === selectedEmailId ? 'selected' : ''}" onclick="selectEmail(${e.id})">
+            <div class="email-card-top">
+              <span class="sender-name">${esc(e.sender_name)}</span>
+              <span class="score-badge score-${cls}">${e.safety_score}/10</span>
+            </div>
+            <div class="email-subject">${esc(e.subject)}</div>
+            <div class="email-meta">
+              <span>${esc(e.extracted?.invoice_number || "Без број")}</span>
+              <strong>${total}</strong>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function selectEmail(id) {
+      selectedEmailId = id;
+      renderEmailList();
+      const data = await api(`/api/emails/${id}`);
+      selectedDetail = data;
+      renderEmailDetail(data.email, data.audit || []);
+    }
+
+    function renderEmailDetail(e, audit) {
+      const cls = scoreClass(e.safety_score);
+      const ex = e.extracted || {};
+      const pp = ex.pp30_draft || {};
+      const hasOverride = !!(e.override_justification && e.override_justification.trim());
+      const isSigned = e.status === "signed";
+      const isQuarantined = e.status === "quarantined";
+      const isDeleted = e.status === "deleted";
+      const signLocked = isQuarantined || isDeleted || (e.safety_score <= 3 && !hasOverride);
+
+      const flagsHtml = (e.flags || []).length
+        ? `<ul class="flag-list">${e.flags.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`
+        : `<p style="margin:8px 0 0; font-size:13px;">Нема детектирани безбедносни или математички аномалии.</p>`;
+
+      const nerHtml = (e.ner_entities || []).length
+        ? `<div style="margin-top:10px;"><strong style="font-size:11.5px; color:var(--muted);">Лични податоци (gliner-ner):</strong><br/>` +
+          e.ner_entities.map(ent => `<span class="ner-tag">${esc(ent.text)} · ${esc(ent.label)}</span>`).join("") +
+          `</div>`
+        : "";
+
+      const attHtml = e.attachment_filename
+        ? (e.attachment_mime === "application/pdf"
+            ? `<iframe src="/api/emails/${e.id}/attachment" style="width:100%; height:520px; border:1px solid var(--border); border-radius:6px;"></iframe>`
+            : `<a href="/api/emails/${e.id}/attachment" target="_blank"><img class="invoice-preview" src="/api/emails/${e.id}/attachment" alt="Faktura scan" /></a>`)
+        : `<div style="padding:30px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:6px;">Нема прикачена фактура</div>`;
+
+      const sub = Number(ex.subtotal || 0);
+      const vat = Number(ex.vat_amount || 0);
+      const tot = Number(ex.total_amount || 0);
+      const mathDiff = Math.abs((sub + vat) - tot);
+      const mathBadge = mathDiff > 1
+        ? `<span class="score-badge score-crit">Несовпаѓање: ${fmtNum(sub + vat)} ≠ ${fmtNum(tot)}</span>`
+        : `<span class="score-badge score-safe">ДДВ математика точна</span>`;
+
+      document.getElementById("detailPane").innerHTML = `
+        <!-- Safety Banner -->
+        <div class="banner banner-${cls}">
+          <div class="banner-top">
+            <div class="big-score">
+              <span>Безбедносна оценка: ${e.safety_score}/10</span>
+              <span class="score-badge score-${cls}" style="font-size:12.5px;">${esc(e.safety_verdict)}</span>
+              ${hasOverride ? `<span class="score-badge score-warn">Отклучено со образложение</span>` : ""}
+            </div>
+            <button class="btn-secondary btn-sm" id="liveAnalyzeBtn" onclick="runLiveAnalysis(${e.id})">
+              Повтори Live AI Анализа (OCR + Qwen4)
+            </button>
+          </div>
+          ${flagsHtml}
+          <div class="action-bar">
+            ${!isQuarantined && !isSigned ? `<button class="btn-danger btn-sm" onclick="quarantineEmail(${e.id})">Карантин и пријави измама</button>` : ""}
+            ${!isDeleted ? `<button class="btn-secondary btn-sm" onclick="deleteEmail(${e.id})">Избриши (Trash)</button>` : `<button class="btn-primary btn-sm" onclick="restoreEmail(${e.id})">Врати од корпа (Restore)</button>`}
+            ${(e.safety_score <= 6 || isQuarantined) && !isSigned ? `<button class="btn-warn btn-sm" onclick="toggleOverrideBox()">Отклучи лажен аларм (Override)</button>` : ""}
+          </div>
+          <div id="overrideBox" style="display:none; margin-top:12px; padding:12px; background:white; border-radius:8px; border:1px solid #fcd34d; color:var(--text);">
+            <div style="font-weight:700; font-size:13px; margin-bottom:8px;">Пишано образложение за отклучување (не одобрува плаќање автоматски)</div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Одговорно лице</label>
+                <input type="text" id="ovReviewer" placeholder="пр. Ана Димитрова (CFO)" />
+              </div>
+              <div class="field full">
+                <label>Образложение (мин. 10 карактери)</label>
+                <textarea id="ovJustification" rows="2" placeholder="Потврдено телефонски со финансискиот оддел на добавувачот..."></textarea>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <button class="btn-warn btn-sm" onclick="submitOverride(${e.id})">Зачувај Override и отклучи</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Email Body -->
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(e.subject)}</span>
+            <span style="font-size:12px; font-weight:500; color:var(--muted);">${esc(e.received_at)}</span>
+          </div>
+          <div style="font-size:13px; color:var(--muted); margin-bottom:8px;">
+            Од: <strong style="color:var(--text);">${esc(e.sender_name)}</strong> &lt;${esc(e.sender_email)}&gt;
+            · OCR: <code>${esc(e.ocr_model_used || "n/a")}</code>
+          </div>
+          <div style="white-space:pre-wrap; font-size:13.5px; line-height:1.55; background:var(--surface-alt); padding:12px; border-radius:6px; border:1px solid var(--border);">${esc(e.body)}</div>
+          ${nerHtml}
+        </div>
+
+        <!-- Side-by-side Invoice Scan + Editable Draft -->
+        <div class="split-review">
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title">
+              <span>Оригинална фактура (Скен)</span>
+              ${e.attachment_filename ? `<a href="/api/emails/${e.id}/attachment" target="_blank" style="font-size:12px; color:var(--primary);">Отвори во нов таб ↗</a>` : ""}
+            </div>
+            ${attHtml}
+            <details style="margin-top:10px;">
+              <summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--muted);">Прикажи сиров OCR текст (${esc(e.ocr_model_used || "none")})</summary>
+              <pre class="ocr-box">${esc(e.ocr_text || "(празно)")}</pre>
+            </details>
+          </div>
+
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title">
+              <span>Пополнета фактура и ПП30 налог</span>
+              ${mathBadge}
+            </div>
+            <form id="draftForm" onsubmit="saveDraft(event, ${e.id})">
+              <div class="form-grid">
+                <div class="field full">
+                  <label>Добавувач (Supplier Name)</label>
+                  <input type="text" id="f_supplier_name" value="${esc(ex.supplier_name || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>ЕДБ (Tax ID)</label>
+                  <input type="text" id="f_supplier_edb" value="${esc(ex.supplier_edb || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Жиро-сметка / IBAN</label>
+                  <input type="text" id="f_supplier_iban" value="${esc(ex.supplier_iban || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Број на фактура</label>
+                  <input type="text" id="f_invoice_number" value="${esc(ex.invoice_number || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Повик на број (Reference)</label>
+                  <input type="text" id="f_payment_reference" value="${esc(ex.payment_reference || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Датум на издавање</label>
+                  <input type="text" id="f_issue_date" value="${esc(ex.issue_date || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Рок на плаќање</label>
+                  <input type="text" id="f_due_date" value="${esc(ex.due_date || "")}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Основица (Subtotal)</label>
+                  <input type="number" step="0.01" id="f_subtotal" value="${Number(ex.subtotal || 0)}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>ДДВ (VAT)</label>
+                  <input type="number" step="0.01" id="f_vat_amount" value="${Number(ex.vat_amount || 0)}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Вкупно за плаќање (Total)</label>
+                  <input type="number" step="0.01" id="f_total_amount" value="${Number(ex.total_amount || 0)}" ${isSigned ? "disabled" : ""} />
+                </div>
+                <div class="field">
+                  <label>Валута</label>
+                  <input type="text" id="f_currency" value="${esc(ex.currency || "MKD")}" ${isSigned ? "disabled" : ""} />
+                </div>
+              </div>
+
+              <div class="pp30-box">
+                <div style="font-weight:700; font-size:12.5px; color:#92400e; margin-bottom:8px;">Налог за плаќање (ПП30 Нацрт)</div>
+                <div class="form-grid">
+                  <div class="field full">
+                    <label>Цел на дознака</label>
+                    <input type="text" id="f_pp30_purpose" value="${esc(pp.purpose || `Плаќање по фактура ${ex.invoice_number || ""}`)}" ${isSigned ? "disabled" : ""} />
+                  </div>
+                  <div class="field">
+                    <label>Шифра на плаќање</label>
+                    <input type="text" id="f_pp30_code" value="${esc(pp.payment_code || "250")}" ${isSigned ? "disabled" : ""} />
+                  </div>
+                  <div class="field">
+                    <label>Банка на примач</label>
+                    <input type="text" id="f_pp30_bank" value="${esc(pp.recipient_bank || "")}" ${isSigned ? "disabled" : ""} />
+                  </div>
+                </div>
+              </div>
+
+              ${!isSigned ? `<div style="margin-top:12px; display:flex; justify-content:flex-end;">
+                <button type="submit" class="btn-secondary">Зачувај измени во нацртот</button>
+              </div>` : ""}
+            </form>
+          </div>
+        </div>
+
+        <!-- Human Sign-Off Gate -->
+        <div class="card signoff-box ${isSigned ? 'signed' : (signLocked ? 'locked' : '')}">
+          <div class="card-title">
+            <span>Човечки потпис и одобрување (Human-in-the-Loop Gate)</span>
+          </div>
+          ${isSigned ? `
+            <div style="font-size:13.5px; color:#065f46;">
+              <strong>✓ Потпишано и евидентирано во непроменлив ревизорски дневник</strong><br/>
+              Потписник: <strong>${esc(e.signed_by_name)}</strong> (${esc(e.signed_by_role)})<br/>
+              Време: <code>${esc(e.signed_at)}</code>
+            </div>
+          ` : signLocked ? `
+            <div style="font-size:13.5px; color:#991b1b;">
+              <strong>Потпишувањето е заклучено.</strong>
+              ${isQuarantined ? "Пораката е во карантин како сомнителна измама." : isDeleted ? "Пораката е во корпа." : "Оценката е Critical Risk (1–3). Потребно е пишано образложение (Override) од одговорно лице пред да се отклучи потпишувањето."}
+            </div>
+          ` : `
+            <form onsubmit="submitSignOff(event, ${e.id}, ${e.safety_score})">
+              <div class="form-grid">
+                <div class="field">
+                  <label>Име и презиме на одговорно лице</label>
+                  <input type="text" id="s_full_name" required placeholder="пр. Филип Николов" />
+                </div>
+                <div class="field">
+                  <label>Функција / Улога</label>
+                  <input type="text" id="s_role" required placeholder="пр. Овластен потписник / CFO" />
+                </div>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="s_confirmed" required />
+                <span>Потврдувам дека го споредив оригиналниот скен со пополнетиот ПП30 налог (IBAN, ЕДБ, износ) и преземам одговорност за одобрувањето.</span>
+              </label>
+              ${e.safety_score >= 4 && e.safety_score <= 6 ? `
+                <label class="checkbox-row" style="color:#92400e; font-weight:600;">
+                  <input type="checkbox" id="s_extra_confirmed" required />
+                  <span>[Предупредување 4–6] Свесно ги прегледав сите предупредувања и потврдувам дека фактурата е валидна за плаќање.</span>
+                </label>
+              ` : ""}
+              <button type="submit" class="btn-safe">Потпиши и потврди налог</button>
+            </form>
+          `}
+        </div>
+
+        <!-- Per-Email Audit Trail -->
+        <div class="card">
+          <div class="card-title"><span>Историја на промени за оваа фактура</span></div>
+          <table>
+            <thead><tr><th>Време (UTC)</th><th>Акција</th><th>Актер</th><th>Детали</th></tr></thead>
+            <tbody>
+              ${audit.map(a => `
+                <tr>
+                  <td><code>${esc(a.created_at)}</code></td>
+                  <td><strong>${esc(a.action)}</strong></td>
+                  <td>${esc(a.actor)}</td>
+                  <td><code style="font-size:11px;">${esc(JSON.stringify(a.details))}</code></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function runLiveAnalysis(id) {
+      const btn = document.getElementById("liveAnalyzeBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Се извршува OCR + Qwen4..."; }
+      try {
+        await api(`/api/emails/${id}/analyze`, { method: "POST" });
+        showToast("Live AI анализата заврши успешно!");
+        await refreshAll();
+      } catch (err) {
+        showToast("Грешка: " + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Повтори Live AI Анализа (OCR + Qwen4)"; }
+      }
+    }
+
+    async function saveDraft(ev, id) {
+      ev.preventDefault();
+      const base = selectedDetail?.email?.extracted || {};
+      const updated = {
+        ...base,
+        supplier_name: document.getElementById("f_supplier_name").value,
+        supplier_edb: document.getElementById("f_supplier_edb").value,
+        supplier_iban: document.getElementById("f_supplier_iban").value,
+        invoice_number: document.getElementById("f_invoice_number").value,
+        payment_reference: document.getElementById("f_payment_reference").value,
+        issue_date: document.getElementById("f_issue_date").value,
+        due_date: document.getElementById("f_due_date").value,
+        subtotal: parseFloat(document.getElementById("f_subtotal").value || "0"),
+        vat_amount: parseFloat(document.getElementById("f_vat_amount").value || "0"),
+        total_amount: parseFloat(document.getElementById("f_total_amount").value || "0"),
+        currency: document.getElementById("f_currency").value || "MKD",
+        pp30_draft: {
+          ...(base.pp30_draft || {}),
+          recipient_name: document.getElementById("f_supplier_name").value,
+          recipient_account: document.getElementById("f_supplier_iban").value,
+          recipient_bank: document.getElementById("f_pp30_bank").value,
+          amount: parseFloat(document.getElementById("f_total_amount").value || "0"),
+          currency: document.getElementById("f_currency").value || "MKD",
+          purpose: document.getElementById("f_pp30_purpose").value,
+          reference_number: document.getElementById("f_payment_reference").value,
+          payment_code: document.getElementById("f_pp30_code").value,
+        },
+      };
+      try {
+        await api(`/api/emails/${id}/draft`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ extracted: updated, editor: "Human Reviewer" }),
+        });
+        showToast("Измените во нацртот се зачувани.");
+        await selectEmail(id);
+      } catch (err) {
+        showToast("Грешка: " + err.message);
+      }
+    }
+
+    async function submitSignOff(ev, id, score) {
+      ev.preventDefault();
+      const payload = {
+        full_name: document.getElementById("s_full_name").value,
+        role: document.getElementById("s_role").value,
+        confirmed: document.getElementById("s_confirmed").checked,
+        extra_confirmed: score >= 4 && score <= 6
+          ? document.getElementById("s_extra_confirmed").checked
+          : false,
+      };
+      try {
+        await api(`/api/emails/${id}/sign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        showToast("Налогот е потпишан и запишан во ревизорскиот дневник!");
+        await refreshAll();
+      } catch (err) {
+        showToast("Грешка: " + err.message);
+      }
+    }
+
+    async function quarantineEmail(id) {
+      try {
+        await api(`/api/emails/${id}/quarantine`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: "Security Reviewer", reason: "Пријавена измама од корисник" }),
+        });
+        showToast("Пораката е ставена во карантин, а испраќачот и IBAN се блокирани.");
+        await refreshAll();
+      } catch (err) { showToast("Грешка: " + err.message); }
+    }
+
+    async function deleteEmail(id) {
+      try {
+        await api(`/api/emails/${id}/delete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: "Reviewer" }),
+        });
+        showToast("Пораката е преместена во корпа.");
+        await refreshAll();
+      } catch (err) { showToast("Грешка: " + err.message); }
+    }
+
+    async function restoreEmail(id) {
+      try {
+        await api(`/api/emails/${id}/restore`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: "Reviewer" }),
+        });
+        showToast("Пораката е вратена од корпа.");
+        await refreshAll();
+      } catch (err) { showToast("Грешка: " + err.message); }
+    }
+
+    function toggleOverrideBox() {
+      const el = document.getElementById("overrideBox");
+      if (el) el.style.display = el.style.display === "none" ? "block" : "none";
+    }
+
+    async function submitOverride(id) {
+      const reviewer_name = document.getElementById("ovReviewer").value.trim();
+      const justification = document.getElementById("ovJustification").value.trim();
+      if (reviewer_name.length < 2 || justification.length < 10) {
+        showToast("Внесете име и образложение од најмалку 10 карактери.");
+        return;
+      }
+      try {
+        await api(`/api/emails/${id}/override`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reviewer_name, justification }),
+        });
+        showToast("Алармот е отклучен за рачен преглед (не е автоматски одобрено плаќање).");
+        await refreshAll();
+      } catch (err) { showToast("Грешка: " + err.message); }
+    }
+
+    async function renderVendorsView() {
+      const [vData, bData] = await Promise.all([api("/api/vendors"), api("/api/blocklist")]);
+      document.getElementById("emailList").innerHTML =
+        `<div style="padding:16px; font-size:13px; color:var(--muted);">Регистар на доверливи добавувачи и локална црна листа (SQLite).</div>`;
+      document.getElementById("detailPane").innerHTML = `
+        <div class="card">
+          <div class="card-title"><span>Доверливи добавувачи (trusted_vendors)</span></div>
+          <table>
+            <thead><tr><th>Назив</th><th>ЕДБ</th><th>IBAN / Жиро-сметка</th><th>Домен</th></tr></thead>
+            <tbody>
+              ${vData.vendors.map(v => `
+                <tr>
+                  <td><strong>${esc(v.name)}</strong><br/><span style="font-size:11px; color:var(--muted);">${esc(v.bank_name)}</span></td>
+                  <td><code>${esc(v.edb)}</code></td>
+                  <td><code>${esc(v.iban)}</code></td>
+                  <td><code>${esc(v.expected_domain)}</code></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Локална црна листа (Blocklist)</span></div>
+          ${bData.blocklist.length ? `
+            <table>
+              <thead><tr><th>Тип</th><th>Вредност</th><th>Причина</th><th>Време</th></tr></thead>
+              <tbody>
+                ${bData.blocklist.map(b => `
+                  <tr>
+                    <td><span class="score-badge score-crit">${esc(b.entry_type)}</span></td>
+                    <td><code>${esc(b.value)}</code></td>
+                    <td>${esc(b.reason)}</td>
+                    <td><code>${esc(b.created_at)}</code></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>` : `<p style="font-size:13px; color:var(--muted);">Црната листа е празна. Ставете сомнителна фактура во карантин за да ги блокирате испраќачот и IBAN сметката.</p>`}
+        </div>`;
+    }
+
+    async function renderAuditView() {
+      const data = await api("/api/audit?limit=150");
+      document.getElementById("emailList").innerHTML =
+        `<div style="padding:16px; font-size:13px; color:var(--muted);">Непроменлив ревизорски дневник на сите акции, потписи и одлуки.</div>`;
+      document.getElementById("detailPane").innerHTML = `
+        <div class="card">
+          <div class="card-title"><span>Ревизорски дневник (Audit Log)</span></div>
+          <table>
+            <thead><tr><th>#</th><th>Време (UTC)</th><th>Порака</th><th>Акција</th><th>Актер</th><th>Детали</th></tr></thead>
+            <tbody>
+              ${data.events.map(ev => `
+                <tr>
+                  <td>${ev.id}</td>
+                  <td><code>${esc(ev.created_at)}</code></td>
+                  <td>${ev.email_id ? `#${ev.email_id}` : "-"}</td>
+                  <td><strong>${esc(ev.action)}</strong></td>
+                  <td>${esc(ev.actor)}</td>
+                  <td><code style="font-size:11px;">${esc(JSON.stringify(ev.details))}</code></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function openUploadModal() { document.getElementById("uploadModal").classList.add("open"); }
+    function closeUploadModal() { document.getElementById("uploadModal").classList.remove("open"); }
+
+    async function submitIngest(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("uploadSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Анализирам (OCR + Qwen4)...";
+      try {
+        const fd = new FormData(ev.target);
+        const data = await api("/api/emails/ingest", { method: "POST", body: fd });
+        closeUploadModal();
+        ev.target.reset();
+        showToast("Е-поштата и фактурата се анализирани!");
+        currentView = "inbox";
+        selectedEmailId = data.email.id;
+        await refreshAll();
+      } catch (err) {
+        showToast("Грешка при анализа: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Анализирај со AI";
+      }
+    }
+
+    async function refreshAll() {
+      await loadStatus();
+      await switchView(currentView);
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

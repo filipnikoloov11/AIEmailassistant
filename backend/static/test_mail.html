@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gmail — Приемно сандаче (Тест за Везилка Екстензија)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f6f8fc;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .logo { font-weight: 800; font-size: 19px; color: #ea4335; display: flex; align-items: center; gap: 10px; }
+    .hint {
+      max-width: 980px;
+      margin: 16px auto 0;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+    }
+    .inbox-wrap {
+      max-width: 980px;
+      margin: 14px auto 40px;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    .inbox-row {
+      display: grid;
+      grid-template-columns: 220px 1fr 120px;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 18px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .inbox-row:hover { background: #f8fafc; }
+    .row-sender { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-subject { font-size: 13.5px; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-snippet { font-size: 12.5px; color: #64748b; font-weight: 400; }
+    .row-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; color: #64748b; }
+
+    .mail-detail {
+      display: none;
+      padding: 24px 28px;
+    }
+    .mail-detail.open { display: block; }
+    .back-btn {
+      background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 7px;
+      padding: 6px 12px; font-weight: 600; font-size: 12.5px; cursor: pointer; margin-bottom: 14px;
+    }
+    .mail-body { white-space: pre-wrap; font-size: 14.5px; line-height: 1.6; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">✉ Веб-Пошта <span style="font-weight:500; font-size:13px; color:#64748b;">(Приемно сандаче)</span></div>
+    <a href="/" style="font-size:13px; font-weight:600; color:#1d4ed8; text-decoration:none;">Главен Dashboard ↗</a>
+  </div>
+
+  <div class="hint">
+    <strong>Пробај ја екстензијата тука (или на Gmail / Outlook):</strong>
+    Кликни на сината <strong>V</strong> икона на <strong>Везилка Фактура AI</strong> горе десно во Firefox — екстензијата <strong>автоматски ќе стави обоени оценки (1/10 до 9/10)</strong> директно до секој мејл во листата!
+  </div>
+
+  <div class="inbox-wrap">
+    <div id="inboxList"></div>
+    <div id="mailDetail" class="mail-detail">
+      <button class="back-btn" onclick="closeDetail()">← Назад во сандаче</button>
+      <h2 id="vezilka-subject" style="margin:0 0 8px;"></h2>
+      <div style="font-size:13.5px; color:#475569; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
+        <strong id="vezilka-sender-name"></strong> &lt;<span id="vezilka-sender-email"></span>&gt;
+      </div>
+      <div id="vezilka-body" class="mail-body"></div>
+    </div>
+  </div>
+
+  <script>
+    let allEmails = [];
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function load() {
+      const res = await fetch("/api/emails?status=inbox");
+      const data = await res.json();
+      allEmails = data.emails || [];
+      renderList();
+    }
+
+    function renderList() {
+      const el = document.getElementById("inboxList");
+      el.innerHTML = allEmails.map((e, i) => `
+        <div class="inbox-row"
+             data-vezilka-row="1"
+             data-sender-name="${esc(e.sender_name)}"
+             data-sender-email="${esc(e.sender_email)}"
+             data-subject="${esc(e.subject)}"
+             data-snippet="${esc((e.body || '').slice(0, 140))}"
+             onclick="openDetail(${i})">
+          <div class="row-sender">${esc(e.sender_name)}</div>
+          <div class="row-subject">
+            ${esc(e.subject)}
+            <span class="row-snippet"> — ${esc((e.body || '').replace(/\s+/g, ' ').slice(0, 65))}...</span>
+          </div>
+          <div class="row-right" data-vezilka-badge-slot="1">
+            <span>${esc((e.received_at || '').slice(11, 16))}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openDetail(i) {
+      const e = allEmails[i];
+      if (!e) return;
+      document.getElementById("inboxList").style.display = "none";
+      document.getElementById("mailDetail").classList.add("open");
+      document.getElementById("vezilka-subject").textContent = e.subject;
+      document.getElementById("vezilka-sender-name").textContent = e.sender_name;
+      document.getElementById("vezilka-sender-email").textContent = e.sender_email;
+      document.getElementById("vezilka-body").textContent = e.body;
+    }
+
+    function closeDetail() {
+      document.getElementById("mailDetail").classList.remove("open");
+      document.getElementById("inboxList").style.display = "block";
+    }
+
+    load();
+  </script>
+</body>
+</html>

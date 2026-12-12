@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Везилка Фактура AI — Extension</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --safe-bg: #ecfdf5; --safe-fg: #047857; --safe-bd: #6ee7b7;
+      --warn-bg: #fffbeb; --warn-fg: #b45309; --warn-bd: #fcd34d;
+      --crit-bg: #fef2f2; --crit-fg: #b91c1c; --crit-bd: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    html {
+      width: 420px;
+      min-width: 420px;
+      min-height: 560px;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      margin: 0;
+      width: 420px;
+      min-width: 420px;
+      min-height: 560px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      overflow-x: hidden;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 11px; background: #1e293b; color: #cbd5e1;
+      padding: 3px 8px; border-radius: 999px; display: flex; align-items: center; gap: 5px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+    .dot.off { background: #ef4444; }
+    .tabs {
+      display: flex; background: #fff; border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 9px; cursor: pointer;
+      font-weight: 600; font-size: 12px; color: var(--muted); border-bottom: 2px solid transparent;
+    }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .panel { padding: 12px 14px; }
+    .hidden { display: none; }
+    label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin: 8px 0 3px; }
+    input, textarea, select {
+      width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1;
+      border-radius: 6px; font-family: inherit; font-size: 12.5px; background: #fff;
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      font-family: inherit; cursor: pointer; border: 1px solid transparent;
+      border-radius: 7px; font-weight: 600; font-size: 12.5px; padding: 8px 12px;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; margin-top: 10px; }
+    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 11.5px; }
+    .scanning-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+      border-radius: 10px; padding: 16px; text-align: center; font-weight: 600;
+    }
+    .result-card {
+      padding: 14px; border-radius: 10px; border: 2px solid;
+    }
+    .res-safe { background: var(--safe-bg); border-color: var(--safe-bd); color: var(--safe-fg); }
+    .res-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
+    .res-crit { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit-fg); }
+    .verdict-title { font-weight: 800; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+    .verdict-sub { font-size: 12px; margin-top: 3px; opacity: 0.9; }
+    .kv {
+      background: rgba(255,255,255,0.85); border-radius: 6px; padding: 8px 10px;
+      margin-top: 10px; font-size: 12px; color: var(--text); line-height: 1.55;
+    }
+    ul.flags { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.45; }
+    .inbox-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 10px; margin-bottom: 8px; cursor: pointer;
+    }
+    .inbox-item:hover { border-color: #93c5fd; }
+    .badge {
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    details.manual-box {
+      margin-top: 12px; background: #fff; border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    details.manual-box summary {
+      cursor: pointer; font-weight: 600; font-size: 12px; color: #334155;
+    }
+    .footer-bar {
+      padding: 8px 14px; border-top: 1px solid var(--border); background: #fff;
+      display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted);
+    }
+    a { color: var(--primary); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Везилка Фактура AI</div>
+    <div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Проверка...</span></div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" id="tabScan" data-tab="scan">Инстант Проверка</div>
+    <div class="tab" id="tabInbox" data-tab="inbox">Последни фактури</div>
+    <div class="tab" id="tabSettings" data-tab="settings">Сервер</div>
+  </div>
+
+  <!-- Tab 1: Instant Auto-Check + Optional Manual/OCR -->
+  <div class="panel" id="panelScan">
+    <div id="resultContainer">
+      <div class="scanning-box">Се проверува отворениот мејл...</div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+      <button class="btn-secondary btn-sm" id="btnAutoFill">↻ Повтори проверка на табот</button>
+    </div>
+
+    <details class="manual-box" id="manualDetails">
+      <summary>Прикачи фактура (OCR) или уреди рачно</summary>
+      <form id="scanForm" style="margin-top:8px;">
+        <div class="row2">
+          <div>
+            <label>Испраќач (Име)</label>
+            <input type="text" id="sender_name" required placeholder="EVN Naplata" />
+          </div>
+          <div>
+            <label>Е-пошта</label>
+            <input type="email" id="sender_email" required placeholder="billing@evn.mk" />
+          </div>
+        </div>
+        <label>Наслов (Subject)</label>
+        <input type="text" id="subject" required placeholder="Фактура бр. 2026-..." />
+        <label>Содржина (Body)</label>
+        <textarea id="body" rows="3" placeholder="Текстот на пораката..."></textarea>
+        <label>Прикачена фактура (PNG / JPG / PDF за OCR)</label>
+        <input type="file" id="invoice_file" accept="image/png,image/jpeg,image/webp,application/pdf" />
+        <button type="submit" class="btn-primary" id="btnAnalyze">Анализирај со OCR + Qwen4</button>
+      </form>
+    </details>
+  </div>
+
+  <!-- Tab 2: Recent Inbox -->
+  <div class="panel hidden" id="panelInbox">
+    <div id="recentList" style="color:var(--muted);">Вчитување...</div>
+  </div>
+
+  <!-- Tab 3: Settings -->
+  <div class="panel hidden" id="panelSettings">
+    <label>Везилка Backend URL (Локално или RepoRun)</label>
+    <input type="text" id="apiBaseInput" value="http://127.0.0.1:8000" />
+    <div style="display:flex; gap:6px; margin-top:8px;">
+      <button class="btn-secondary btn-sm" id="btnPresetLocal">Localhost :8000</button>
+      <button class="btn-secondary btn-sm" id="btnPresetRepoRun">RepoRun team69</button>
+    </div>
+    <button class="btn-primary" id="btnSaveSettings">Зачувај и тестирај врска</button>
+    <p style="font-size:11.5px; color:var(--muted); margin-top:10px;">
+      Напомена: API клучевите (<code>LITELLM_API_KEY</code>) никогаш не се чуваат во екстензијата — сите повици одат преку вашиот безбеден сервер.
+    </p>
+  </div>
+
+  <div class="footer-bar">
+    <span>Manifest V3 · Автоматска заштита</span>
+    <a href="#" id="openFullApp">Отвори целосна апликација ↗</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

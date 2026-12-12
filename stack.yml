@@ -2,7 +2,7 @@ version: 1
 
 ingress:
   - name: app
-    service: app
+    service: web
     port: 8000
     primary: true
     access:
