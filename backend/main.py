@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import re
@@ -15,7 +16,13 @@ from pydantic import BaseModel, Field
 from backend.config import INVOICES_DIR, QWEN_MODEL
 from backend.db import add_audit_log, get_conn, init_db, row_to_email_dict, utcnow_iso
 from backend.llm_queue import llm_queue, verify_models
-from backend.pipeline import analyze_email_live, run_deterministic_checks, verdict_from_score
+from backend.pipeline import (
+    analyze_email_live,
+    analyze_general_email_live,
+    run_deterministic_checks,
+    run_general_deterministic_checks,
+    verdict_from_score,
+)
 from backend.seed import seed_if_empty
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -45,7 +52,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Везилка Фактура AI — Macedonian Invoice & Email Assistant", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r".*",
+    allow_origin_regex=r"^(chrome-extension|moz-extension)://.*|^https://.*\.reporun\.finki\.net\.mk$|^http://(127\.0\.0\.1|localhost)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -96,7 +103,7 @@ class BatchScoreItem(BaseModel):
 
 
 class BatchScoreRequest(BaseModel):
-    items: list[BatchScoreItem]
+    items: list[BatchScoreItem] = Field(..., max_length=120)
 
 
 class VendorCreateRequest(BaseModel):
@@ -219,74 +226,47 @@ async def get_attachment(email_id: int):
 
 @app.post("/api/emails/batch-score")
 async def batch_score_emails(req: BatchScoreRequest):
-    """Fast inbox-list scoring for browser extension overlay badges (1/10 - 10/10)."""
+    """Fast universal inbox-list phishing & safety scoring for browser extension badges (1/10 - 10/10)."""
     results = []
     with get_conn() as conn:
-        db_emails = [row_to_email_dict(r) for r in conn.execute("SELECT * FROM emails").fetchall()]
-        vendors = [dict(r) for r in conn.execute("SELECT * FROM trusted_vendors").fetchall()]
-        blocklist = [dict(r) for r in conn.execute("SELECT * FROM blocklist").fetchall()]
+        db_rows = conn.execute(
+            "SELECT sender_email, subject, safety_score, safety_verdict, flags_json FROM emails WHERE status != 'deleted'"
+        ).fetchall()
+        blocklist_rows = [dict(r) for r in conn.execute("SELECT entry_type, value, reason FROM blocklist").fetchall()]
 
-    bl_senders = {b["value"].lower() for b in blocklist if b["entry_type"] == "sender"}
-    trusted_domains = {(v["expected_domain"] or "").lower(): v["name"] for v in vendors if v.get("expected_domain")}
-    trusted_names = [v["name"].lower() for v in vendors]
-
-    URGENT_KW = ("итно", "блокирана", "исклучување", "присилна", "казн", "urgent", "immediately", "промена на жиро", "резервна", "денес до")
-    PHISH_TLD = (".xyz", ".info", ".top", ".click", ".ru", "-naplata.com", "-gov-mk.")
+    db_index: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in db_rows:
+        se = (r["sender_email"] or "").lower().strip()
+        su = (r["subject"] or "").lower().strip()
+        if se and su:
+            db_index[(se, su)] = dict(r)
 
     for item in req.items:
-        subj_l = item.subject.lower().strip()
-        s_email_l = item.sender_email.lower().strip()
-        s_name_l = item.sender_name.lower().strip()
-        text_l = f"{s_name_l} {s_email_l} {subj_l} {item.snippet.lower()}"
+        se = item.sender_email.lower().strip()
+        su = item.subject.lower().strip()
 
-        # 1. Exact/near match in already-analyzed DB emails
-        matched = None
-        for e in db_emails:
-            if (
-                (subj_l and e["subject"].lower().strip() == subj_l)
-                or (s_email_l and subj_l and e["sender_email"].lower() == s_email_l and subj_l[:25] in e["subject"].lower())
-            ):
-                matched = e
-                break
-
+        # 1. Exact (sender_email + subject) cache match in DB
+        matched = db_index.get((se, su)) if (se and su) else None
         if matched:
-            flags = matched.get("flags") or []
+            try:
+                flags = json.loads(matched.get("flags_json") or "[]")
+            except Exception:
+                flags = []
             results.append({
                 "score": matched["safety_score"],
                 "verdict": matched["safety_verdict"],
-                "reason": flags[0] if flags else "Доверлив добавувач · Потврдена фактура",
+                "reason": flags[0] if flags else "Потврдено безбеден мејл",
             })
             continue
 
-        # 2. Fast deterministic + heuristic scoring for arbitrary Gmail/Outlook inbox rows
-        score = 7
-        reasons = []
-        domain = s_email_l.split("@")[-1] if "@" in s_email_l else ""
-
-        if s_email_l and s_email_l in bl_senders:
-            score = 1
-            reasons.append("Испраќачот е на локалната црна листа (блокиран)")
-        if any(bad in s_email_l or bad in text_l for bad in PHISH_TLD):
-            score = min(score, 2)
-            reasons.append("Сомнителен/лажен домен на испраќачот")
-        if any(kw in text_l for kw in URGENT_KW):
-            score = min(score, 3)
-            reasons.append("Притисок за итно плаќање / промена на сметка")
-        if domain and domain in trusted_domains:
-            if score >= 7:
-                score = 9
-                reasons.append(f"Доверлив добавувач ({trusted_domains[domain]})")
-        elif any(n.split()[0] in s_name_l for n in trusted_names if n) and domain and domain not in trusted_domains:
-            score = min(score, 2)
-            reasons.append(f"Лажно претставување на доверлив добавувач од неофицијален домен ({domain})")
-        elif not reasons:
-            score = 8
-            reasons.append("Нема детектирани индикатори за измама")
-
+        # 2. Universal fast phishing heuristics (works for any email type)
+        det_flags, score = run_general_deterministic_checks(
+            item.sender_name, item.sender_email, item.subject, item.snippet, blocklist_rows=blocklist_rows
+        )
         results.append({
             "score": score,
             "verdict": verdict_from_score(score),
-            "reason": reasons[0],
+            "reason": det_flags[0]["message"] if det_flags else "Нема детектирани фишинг индикатори",
         })
 
     return {"results": results}
@@ -294,40 +274,39 @@ async def batch_score_emails(req: BatchScoreRequest):
 
 @app.post("/api/emails/quick-check")
 async def quick_check_email(req: QuickCheckRequest):
-    """Instant check for the browser extension:
-    - If this email (sender_email + subject) is already analyzed in DB, return it immediately.
-    - Otherwise run live qwen4-N + deterministic checks, store it, and return the verdict.
-    """
-    s_email = req.sender_email.strip()
+    """Universal AI phishing & email safety check for any open email."""
+    s_email = req.sender_email.strip().lower()
     subj = req.subject.strip()
-    if not s_email and not subj and not req.body.strip():
+    body = req.body or ""
+    if not s_email and not subj and not body.strip():
         raise HTTPException(status_code=400, detail="No email content detected on this tab")
 
-    with get_conn() as conn:
-        existing = conn.execute(
-            """
-            SELECT * FROM emails
-            WHERE LOWER(sender_email) = LOWER(?) AND LOWER(subject) = LOWER(?)
-            ORDER BY id DESC LIMIT 1
-            """,
-            (s_email, subj),
-        ).fetchone()
-        if existing:
-            return {"email": row_to_email_dict(existing), "cached": True}
+    body_hash = hashlib.sha256(body[:1000].encode("utf-8", errors="ignore")).hexdigest()[:16]
 
-    try:
-        analysis = await analyze_email_live(
-            email_id=None,
-            sender_name=req.sender_name or s_email or "Непознат испраќач",
-            sender_email=s_email or "unknown@unknown.local",
-            subject=subj or "(Без наслов)",
-            body=req.body,
-            attachment_path=None,
-            run_ner=True,
-        )
-    except Exception as exc:
-        logger.exception("Quick-check AI pipeline failed")
-        raise HTTPException(status_code=502, detail=f"AI pipeline error: {exc}")
+    if s_email and subj:
+        with get_conn() as conn:
+            candidates = conn.execute(
+                """
+                SELECT * FROM emails
+                WHERE LOWER(sender_email) = ? AND LOWER(subject) = LOWER(?)
+                ORDER BY id DESC LIMIT 5
+                """,
+                (s_email, subj),
+            ).fetchall()
+            for row in candidates:
+                d = row_to_email_dict(row)
+                ex = d.get("extracted") or {}
+                if ex.get("body_hash") == body_hash or (row["ocr_model_used"] == "seeded-ocr" and not body.strip()):
+                    return {"email": d, "cached": True}
+
+    analysis = await analyze_general_email_live(
+        sender_name=req.sender_name or s_email or "Непознат испраќач",
+        sender_email=s_email or "unknown@unknown.local",
+        subject=subj or "(Без наслов)",
+        body=body,
+        run_ner=True,
+    )
+    analysis["extracted"]["body_hash"] = body_hash
 
     now = utcnow_iso()
     with get_conn() as conn:
@@ -338,13 +317,13 @@ async def quick_check_email(req: QuickCheckRequest):
                 status, prev_status, ocr_model_used, ocr_text, extracted_json,
                 safety_score, safety_verdict, flags_json, deterministic_flags_json,
                 ner_entities_json, processed_at
-            ) VALUES (?, ?, ?, ?, ?, 'inbox', 'inbox', 'extension-quick-check', '', ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, 'inbox', 'inbox', 'general-phishing-agent', '', ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 req.sender_name or s_email or "Непознат испраќач",
                 s_email or "unknown@unknown.local",
                 subj or "(Без наслов)",
-                req.body,
+                body[:12000],
                 now,
                 json.dumps(analysis["extracted"], ensure_ascii=False),
                 analysis["safety_score"],
@@ -359,9 +338,13 @@ async def quick_check_email(req: QuickCheckRequest):
         add_audit_log(
             conn,
             new_id,
-            "EXTENSION_AUTO_CHECK",
+            "EXTENSION_PHISHING_CHECK",
             "browser-extension",
-            {"safety_score": analysis["safety_score"], "verdict": analysis["safety_verdict"]},
+            {
+                "safety_score": analysis["safety_score"],
+                "verdict": analysis["safety_verdict"],
+                "category": analysis["extracted"].get("category", ""),
+            },
         )
         row = conn.execute("SELECT * FROM emails WHERE id = ?", (new_id,)).fetchone()
     return {"email": row_to_email_dict(row), "cached": False}
@@ -624,10 +607,12 @@ async def quarantine_email(email_id: int, req: QuarantineRequest):
             "UPDATE emails SET status = 'quarantined', prev_status = status WHERE id = ?",
             (email_id,),
         )
-        conn.execute(
-            "INSERT OR IGNORE INTO blocklist (entry_type, value, reason, created_at) VALUES ('sender', ?, ?, ?)",
-            (row["sender_email"], req.reason, now),
-        )
+        sender_norm = (row["sender_email"] or "").strip().lower()
+        if sender_norm and sender_norm != "unknown@unknown.local":
+            conn.execute(
+                "INSERT OR IGNORE INTO blocklist (entry_type, value, reason, created_at) VALUES ('sender', ?, ?, ?)",
+                (sender_norm, req.reason, now),
+            )
         if iban:
             conn.execute(
                 "INSERT OR IGNORE INTO blocklist (entry_type, value, reason, created_at) VALUES ('iban', ?, ?, ?)",

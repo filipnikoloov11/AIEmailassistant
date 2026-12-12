@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Везилка Фактура AI",
-  "version": "1.0.1",
-  "description": "AI заштита од измамни фактури, автоматски OCR и ПП30 налози директно во вашиот прелистувач (Gmail, Outlook, Webmail).",
+  "name": "Везилка Mail Guard AI",
+  "version": "1.1.0",
+  "description": "AI агент за детекција на фишинг, измами и безбедносна оценка (1-10) на секој мејл во Gmail, Outlook, Yahoo, Roundcube, Proton и секој веб-мејл.",
   "icons": {
     "48": "icon48.png",
     "128": "icon128.png"
@@ -19,34 +19,12 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Везилка Фактура AI",
+    "default_title": "Везилка Mail Guard AI",
     "default_icon": {
       "48": "icon48.png",
       "128": "icon128.png"
     }
   },
-  "sidebar_action": {
-    "default_panel": "popup.html",
-    "default_title": "Везилка Фактура AI",
-    "default_icon": {
-      "48": "icon48.png",
-      "128": "icon128.png"
-    }
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://mail.google.com/*",
-        "https://outlook.live.com/*",
-        "https://outlook.office.com/*",
-        "https://outlook.office365.com/*",
-        "http://127.0.0.1/*",
-        "http://localhost/*"
-      ],
-      "js": ["content.js"],
-      "run_at": "document_idle"
-    }
-  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "vezilka-faktura-ai@ajhack.mk",

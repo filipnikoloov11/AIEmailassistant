@@ -184,7 +184,9 @@ async def call_dots_mocr(data_url: str) -> str:
 
 
 def strip_think_tags(text: str) -> str:
-    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    text = re.sub(r"<think>.*$", "", text, flags=re.DOTALL)
+    return text.strip()
 
 
 def extract_json_object(text: str) -> dict[str, Any]:
