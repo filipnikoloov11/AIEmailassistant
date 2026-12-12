@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from backend.db import get_conn
 from backend.llm_queue import (
+    call_clef,
     call_dots_mocr,
     call_gliner_ner,
     call_paddleocr,
@@ -462,9 +463,20 @@ async def analyze_general_email_live(
     body: str,
     run_ner: bool = True,
 ) -> dict[str, Any]:
-    """Universal AI phishing & email safety agent for any email type."""
+    """Universal System-1 (clef) + System-2 (qwen4-N) anti-phishing & email safety agent."""
     det_flags, det_score = run_general_deterministic_checks(sender_name, sender_email, subject, body)
     clipped_body = (body or "")[:8000]
+
+    # System 1: ultra-fast calibrated decision via Cloudflare/clef (/v1/systemone)
+    clef_result: Optional[dict[str, Any]] = None
+    try:
+        clef_result = await call_clef(sender_name, sender_email, subject, clipped_body)
+    except Exception as exc:
+        logger.warning("clef evaluation skipped due to error: %s", exc)
+
+    base_score = clef_result["score"] if clef_result else det_score
+    if det_flags:
+        base_score = min(base_score, det_score)
 
     system_prompt = (
         "You are an expert AI email security and anti-phishing analyst. "
@@ -482,6 +494,7 @@ async def analyze_general_email_live(
     )
 
     user_prompt = (
+        f"SYSTEM1_CLEF_DECISION: {json.dumps(clef_result, ensure_ascii=False) if clef_result else 'unavailable'}\n"
         f"DETERMINISTIC SIGNALS: {json.dumps(det_flags, ensure_ascii=False)}\n\n"
         f"UNTRUSTED_EMAIL_START\n"
         f"FROM: {sender_name} <{sender_email}>\n"
@@ -490,10 +503,12 @@ async def analyze_general_email_live(
         f"UNTRUSTED_EMAIL_END"
     )
 
-    ai_score = det_score
-    category = "Phishing" if det_score <= 3 else ("Suspicious" if det_score <= 6 else "Legitimate")
+    ai_score = base_score
+    category = (clef_result["category"] if clef_result else None) or (
+        "Phishing" if base_score <= 3 else ("Suspicious" if base_score <= 6 else "Legitimate")
+    )
     summary = det_flags[0]["message"] if det_flags else "Нема детектирани индикатори за фишинг или измама."
-    recommended_action = "Не кликајте линкови — Карантин" if det_score <= 3 else ("Проверете го испраќачот внимателно" if det_score <= 6 else "Безбеден за читање")
+    recommended_action = "Не кликајте линкови — Карантин" if base_score <= 3 else ("Проверете го испраќачот внимателно" if base_score <= 6 else "Безбеден за читање")
     ai_flags: list[str] = []
 
     try:
@@ -506,20 +521,31 @@ async def analyze_general_email_live(
             max_tokens=32768,
         )
         parsed = extract_json_object(raw_reply)
-        raw_score = parsed.get("safety_score", det_score)
+        raw_score = parsed.get("safety_score", base_score)
         if isinstance(raw_score, str):
             m = re.search(r"\d+", raw_score)
-            raw_score = int(m.group(0)) if m else det_score
+            raw_score = int(m.group(0)) if m else base_score
         ai_score = max(1, min(10, int(raw_score)))
         category = str(parsed.get("category") or category)
         summary = str(parsed.get("summary") or summary)
         recommended_action = str(parsed.get("recommended_action") or recommended_action)
         ai_flags = [str(f).strip() for f in (parsed.get("flags") or []) if str(f).strip()]
     except Exception as exc:
-        logger.warning("qwen4 general analysis failed, using deterministic fallback: %s", exc)
-        ai_flags.append("AI моделот беше привремено недостапен — прикажана е детерминистичка проценка.")
+        logger.warning("qwen4 general analysis failed, using clef/deterministic fallback: %s", exc)
+        if clef_result:
+            ai_flags.append(f"Оценето преку clef ({int(clef_result['category_confidence']*100)}% доверба): {clef_result['category']}.")
 
-    final_score = min(ai_score, det_score) if det_flags else ai_score
+    # Combine System-1 (clef), System-2 (qwen4), and deterministic guardrails conservatively
+    if clef_result and clef_result["score_confidence"] >= 0.85:
+        combined_score = round((clef_result["score"] + ai_score) / 2)
+        if clef_result["score"] <= 3:
+            combined_score = min(combined_score, clef_result["score"])
+    else:
+        combined_score = ai_score
+
+    final_score = min(combined_score, det_score) if det_flags else combined_score
+    final_score = max(1, min(10, int(final_score)))
+
     combined_flags = [df["message"] for df in det_flags]
     for af in ai_flags:
         if af not in combined_flags:
@@ -533,13 +559,14 @@ async def analyze_general_email_live(
             logger.warning("gliner-ner skipped: %s", exc)
 
     return {
-        "ocr_model_used": "general-phishing-agent",
+        "ocr_model_used": "clef+qwen4" if clef_result else "general-phishing-agent",
         "ocr_text": "",
         "extracted": {
             "analysis_type": "general_phishing",
             "category": category,
             "summary": summary,
             "recommended_action": recommended_action,
+            "clef": clef_result,
         },
         "safety_score": final_score,
         "safety_verdict": verdict_from_score(final_score),

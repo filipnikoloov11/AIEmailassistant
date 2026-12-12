@@ -252,3 +252,67 @@ async def call_gliner_ner(text: str) -> list[dict[str, Any]]:
             return parsed.get("entities", []) if isinstance(parsed, dict) else []
 
     return await llm_queue.enqueue("gliner-ner", _do)
+
+
+async def call_clef(
+    sender_name: str,
+    sender_email: str,
+    subject: str,
+    body: str,
+) -> dict[str, Any]:
+    """Call VEZILKA's System-1 decision model (clef) via POST /v1/systemone.
+
+    Returns calibrated safety_score (1-10), category, confidence, and raw probabilities.
+    """
+    state_text = (
+        f"From: {sender_name} <{sender_email}>\n"
+        f"Subject: {subject}\n"
+        f"Body:\n{(body or '')[:6000]}"
+    )
+    payload = {
+        "model": "clef",
+        "state": state_text,
+        "questions": {
+            "safety_score": {
+                "type": "score",
+                "criteria": [
+                    "Critical phishing, spoofed sender domain, credential theft, malware/IP link, or payment fraud",
+                    "Suspicious urgency, unverified sender, or anomalies requiring human verification",
+                    "Legitimate, normal, trustworthy email with no phishing or scam indicators",
+                ],
+            },
+            "category": {
+                "type": "choice",
+                "criteria": {
+                    "Phishing": "Impersonation, credential harvesting, fake login or malicious link",
+                    "Scam": "Fraudulent payment request, IBAN swap, fake penalty, or prize scam",
+                    "Suspicious": "Unverified sender or unusual urgency needing review",
+                    "Legitimate": "Normal, trustworthy transactional, personal, or business email",
+                },
+            },
+        },
+    }
+
+    async def _do() -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                f"{LITELLM_BASE_URL}/systemone", headers=_headers(), json=payload
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            answers = data.get("answers", {})
+            sc_ans = answers.get("safety_score", {})
+            cat_ans = answers.get("category", {})
+            raw_float = float(sc_ans.get("score", 0.5))
+            # Map [0.0, len(criteria)-1] = [0.0, 2.0] -> integer [1, 10]
+            mapped_score = max(1, min(10, int(round(1 + (raw_float / 2.0) * 9))))
+            return {
+                "score": mapped_score,
+                "raw_score": round(raw_float, 4),
+                "score_confidence": round(float(sc_ans.get("confidence", 0.0)), 4),
+                "category": str(cat_ans.get("choice") or "Suspicious"),
+                "category_confidence": round(float(cat_ans.get("confidence", 0.0)), 4),
+                "probabilities": cat_ans.get("probabilities", {}),
+            }
+
+    return await llm_queue.enqueue("clef", _do)

@@ -360,7 +360,7 @@ async def quick_check_email(req: QuickCheckRequest):
                 status, prev_status, ocr_model_used, ocr_text, extracted_json,
                 safety_score, safety_verdict, flags_json, deterministic_flags_json,
                 ner_entities_json, processed_at
-            ) VALUES (?, ?, ?, ?, ?, 'inbox', 'inbox', 'general-phishing-agent', '', ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, 'inbox', 'inbox', ?, '', ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 req.sender_name or s_email or "Непознат испраќач",
@@ -368,6 +368,7 @@ async def quick_check_email(req: QuickCheckRequest):
                 subj or "(Без наслов)",
                 body[:12000],
                 now,
+                analysis["ocr_model_used"],
                 json.dumps(analysis["extracted"], ensure_ascii=False),
                 analysis["safety_score"],
                 analysis["safety_verdict"],
