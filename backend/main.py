@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import io
 import json
@@ -108,6 +109,21 @@ class BatchScoreRequest(BaseModel):
     items: list[BatchScoreItem] = Field(..., max_length=120)
 
 
+class FeedbackCreateRequest(BaseModel):
+    email_id: Optional[int] = None
+    sender_name: str = ""
+    sender_email: str = ""
+    subject: str = ""
+    body: str = ""
+    ai_score: Optional[int] = None
+    ai_verdict: str = ""
+    ai_flags: list[str] = Field(default_factory=list)
+    user_label: str = Field(..., min_length=2, max_length=40)
+    user_score: Optional[int] = Field(default=None, ge=1, le=10)
+    user_note: str = ""
+    reviewer: str = "user"
+
+
 class VendorCreateRequest(BaseModel):
     name: str = Field(..., min_length=2)
     edb: str = Field(..., min_length=4)
@@ -181,6 +197,7 @@ async def api_status():
         audit_cnt = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
         vendor_cnt = conn.execute("SELECT COUNT(*) FROM trusted_vendors").fetchone()[0]
         bl_cnt = conn.execute("SELECT COUNT(*) FROM blocklist").fetchone()[0]
+        fb_cnt = conn.execute("SELECT COUNT(*) FROM training_feedback").fetchone()[0]
     return {
         "qwen_model": QWEN_MODEL,
         "available_models": AVAILABLE_MODELS,
@@ -194,6 +211,7 @@ async def api_status():
             "audit_events": audit_cnt,
             "trusted_vendors": vendor_cnt,
             "blocklist": bl_cnt,
+            "training_feedback": fb_cnt,
         },
     }
 
@@ -766,3 +784,169 @@ async def list_audit(limit: int = 100):
             for r in rows
         ]
     }
+
+
+@app.post("/api/feedback")
+async def create_feedback(req: FeedbackCreateRequest):
+    """Save user grade/flag on an AI security verdict for future phishing model training."""
+    sender_name = req.sender_name
+    sender_email = req.sender_email
+    subject = req.subject
+    body = req.body
+    ai_score = req.ai_score
+    ai_verdict = req.ai_verdict
+    ai_flags = list(req.ai_flags)
+
+    with get_conn() as conn:
+        if req.email_id is not None:
+            row = conn.execute("SELECT * FROM emails WHERE id = ?", (req.email_id,)).fetchone()
+            if row:
+                sender_name = sender_name or row["sender_name"]
+                sender_email = sender_email or row["sender_email"]
+                subject = subject or row["subject"]
+                body = body or row["body"]
+                ai_score = ai_score if ai_score is not None else row["safety_score"]
+                ai_verdict = ai_verdict or row["safety_verdict"]
+                if not ai_flags:
+                    try:
+                        ai_flags = json.loads(row["flags_json"] or "[]")
+                    except Exception:
+                        ai_flags = []
+
+        now = utcnow_iso()
+        cur = conn.execute(
+            """
+            INSERT INTO training_feedback (
+                email_id, sender_name, sender_email, subject, body,
+                ai_score, ai_verdict, ai_flags_json,
+                user_label, user_score, user_note, reviewer, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                req.email_id,
+                sender_name,
+                sender_email,
+                subject,
+                body[:12000],
+                ai_score,
+                ai_verdict,
+                json.dumps(ai_flags, ensure_ascii=False),
+                req.user_label.strip(),
+                req.user_score,
+                req.user_note.strip()[:1000],
+                req.reviewer.strip() or "user",
+                now,
+            ),
+        )
+        fb_id = cur.lastrowid
+        add_audit_log(
+            conn,
+            req.email_id,
+            "TRAINING_FEEDBACK_RECORDED",
+            req.reviewer.strip() or "user",
+            {"feedback_id": fb_id, "user_label": req.user_label.strip(), "user_score": req.user_score},
+        )
+        saved = conn.execute("SELECT * FROM training_feedback WHERE id = ?", (fb_id,)).fetchone()
+
+    return {
+        "feedback": {
+            **dict(saved),
+            "ai_flags": json.loads(saved["ai_flags_json"] or "[]"),
+        }
+    }
+
+
+@app.get("/api/feedback")
+async def list_feedback(limit: int = 200):
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM training_feedback ORDER BY id DESC LIMIT ?", (min(limit, 1000),)
+        ).fetchall()
+    return {
+        "feedback": [
+            {
+                "id": r["id"],
+                "email_id": r["email_id"],
+                "sender_name": r["sender_name"],
+                "sender_email": r["sender_email"],
+                "subject": r["subject"],
+                "ai_score": r["ai_score"],
+                "ai_verdict": r["ai_verdict"],
+                "ai_flags": json.loads(r["ai_flags_json"] or "[]"),
+                "user_label": r["user_label"],
+                "user_score": r["user_score"],
+                "user_note": r["user_note"],
+                "reviewer": r["reviewer"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+    }
+
+
+@app.get("/api/feedback/export")
+async def export_feedback(format: str = "jsonl"):
+    """Admin raw training dataset export (JSONL for LLM fine-tuning, CSV, or JSON)."""
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM training_feedback ORDER BY id ASC").fetchall()
+
+    records = [
+        {
+            "id": r["id"],
+            "email_id": r["email_id"],
+            "input": {
+                "sender_name": r["sender_name"],
+                "sender_email": r["sender_email"],
+                "subject": r["subject"],
+                "body": r["body"],
+            },
+            "ai_prediction": {
+                "score": r["ai_score"],
+                "verdict": r["ai_verdict"],
+                "flags": json.loads(r["ai_flags_json"] or "[]"),
+            },
+            "human_label": {
+                "label": r["user_label"],
+                "corrected_score": r["user_score"],
+                "note": r["user_note"],
+                "reviewer": r["reviewer"],
+                "created_at": r["created_at"],
+            },
+        }
+        for r in rows
+    ]
+
+    fmt = format.lower().strip()
+    if fmt == "csv":
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow([
+            "id", "email_id", "sender_name", "sender_email", "subject", "body",
+            "ai_score", "ai_verdict", "ai_flags", "user_label", "user_score", "user_note", "reviewer", "created_at",
+        ])
+        for rec in records:
+            writer.writerow([
+                rec["id"], rec["email_id"],
+                rec["input"]["sender_name"], rec["input"]["sender_email"], rec["input"]["subject"], rec["input"]["body"],
+                rec["ai_prediction"]["score"], rec["ai_prediction"]["verdict"], json.dumps(rec["ai_prediction"]["flags"], ensure_ascii=False),
+                rec["human_label"]["label"], rec["human_label"]["corrected_score"], rec["human_label"]["note"],
+                rec["human_label"]["reviewer"], rec["human_label"]["created_at"],
+            ])
+        return Response(
+            content=out.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="vezilka-phishing-training-data.csv"'},
+        )
+    if fmt == "json":
+        return Response(
+            content=json.dumps(records, ensure_ascii=False, indent=2),
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="vezilka-phishing-training-data.json"'},
+        )
+    # Default: JSONL (one JSON object per line, ready for LLM fine-tuning)
+    jsonl = "\n".join(json.dumps(rec, ensure_ascii=False) for rec in records) + ("\n" if records else "")
+    return Response(
+        content=jsonl,
+        media_type="application/x-ndjson; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="vezilka-phishing-training-data.jsonl"'},
+    )

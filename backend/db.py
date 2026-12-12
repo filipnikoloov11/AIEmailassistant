@@ -84,6 +84,23 @@ def init_db() -> None:
                 details_json TEXT DEFAULT '{}',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS training_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email_id INTEGER,
+                sender_name TEXT DEFAULT '',
+                sender_email TEXT DEFAULT '',
+                subject TEXT DEFAULT '',
+                body TEXT DEFAULT '',
+                ai_score INTEGER,
+                ai_verdict TEXT DEFAULT '',
+                ai_flags_json TEXT DEFAULT '[]',
+                user_label TEXT NOT NULL,
+                user_score INTEGER,
+                user_note TEXT DEFAULT '',
+                reviewer TEXT DEFAULT 'user',
+                created_at TEXT NOT NULL
+            );
             """
         )
 

@@ -1,4 +1,5 @@
-let API_BASE = "https://team69--ajhak.reporun.finki.net.mk";
+const API_BASE = "https://team69--ajhak.reporun.finki.net.mk";
+let activeTabId = null;
 
 const ICONS = {
   crit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
@@ -35,35 +36,6 @@ function fetchOpts(extra = {}) {
   };
 }
 
-function loadConfig() {
-  return new Promise(resolve => {
-    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get(["apiBase"], res => {
-        if (res && res.apiBase && /^https?:\/\//i.test(res.apiBase)) API_BASE = res.apiBase;
-        document.getElementById("apiBaseInput").value = API_BASE;
-        resolve();
-      });
-    } else {
-      const saved = localStorage.getItem("vezilka_api_base");
-      if (saved && /^https?:\/\//i.test(saved)) API_BASE = saved;
-      document.getElementById("apiBaseInput").value = API_BASE;
-      resolve();
-    }
-  });
-}
-
-function saveConfig(val) {
-  const clean = val.trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/.+/i.test(clean)) return false;
-  API_BASE = clean;
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-    chrome.storage.local.set({ apiBase: API_BASE });
-  } else {
-    localStorage.setItem("vezilka_api_base", API_BASE);
-  }
-  return true;
-}
-
 async function checkHealth() {
   const dot = document.getElementById("statusDot");
   const txt = document.getElementById("statusText");
@@ -82,48 +54,6 @@ async function checkHealth() {
   } catch {
     dot.classList.add("off");
     txt.textContent = "offline";
-  }
-}
-
-function switchTab(name) {
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
-  document.getElementById("panelScan").classList.toggle("hidden", name !== "scan");
-  document.getElementById("panelInbox").classList.toggle("hidden", name !== "inbox");
-  document.getElementById("panelSettings").classList.toggle("hidden", name !== "settings");
-  if (name === "inbox") loadRecent();
-}
-
-async function loadRecent() {
-  const box = document.getElementById("recentList");
-  box.textContent = "Вчитување...";
-  try {
-    const res = await fetch(`${API_BASE}/api/emails?status=inbox`, fetchOpts());
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const list = (data.emails || []).slice(0, 8);
-    if (!list.length) {
-      box.textContent = "Нема евидентирани проверки.";
-      return;
-    }
-    box.innerHTML = list.map(e => {
-      const s = Number(e.safety_score || 5);
-      const cls = scoreClass(s);
-      const cat = e.extracted?.category || e.safety_verdict || "";
-      return `
-        <div class="inbox-item">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <strong style="font-size:12.5px;">${esc(e.sender_name)}</strong>
-            <span class="badge res-${cls}">${s}/10</span>
-          </div>
-          <div style="font-size:12px; color:#27272a; margin-top:2px;">${esc(e.subject)}</div>
-          <div class="mono" style="font-size:10.5px; color:#71717a; margin-top:3px;">${esc(e.sender_email)} · ${esc(cat)}</div>
-        </div>`;
-    }).join("");
-    box.querySelectorAll(".inbox-item").forEach(el => {
-      el.addEventListener("click", () => openUrl(API_BASE));
-    });
-  } catch (err) {
-    box.textContent = "Грешка при поврзување: " + err.message;
   }
 }
 
@@ -338,6 +268,49 @@ function pageInjectBadgesFn(scoredRows) {
   }
 }
 
+// Clicks the target email row inside Gmail / Outlook / webmail to open it directly in the browser
+function pageOpenRowFn(idx) {
+  const row = document.querySelector(`[data-vz-idx="${idx}"]`);
+  if (!row) return false;
+  row.scrollIntoView({ behavior: "instant", block: "center" });
+  const target = row.querySelector(".bog, .bqe, td.xY, a") || row;
+  target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
+  target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
+  target.click();
+  return true;
+}
+
+async function submitTrainingFeedback(e, userLabel, btnEl, statusEl) {
+  const payload = {
+    email_id: e.id || null,
+    sender_name: e.sender_name || "",
+    sender_email: e.sender_email || "",
+    subject: e.subject || "",
+    body: e.body || "",
+    ai_score: Number(e.safety_score || 5),
+    ai_verdict: e.safety_verdict || "",
+    ai_flags: e.flags || [],
+    user_label: userLabel,
+    reviewer: "extension-user",
+  };
+  try {
+    const res = await fetch(`${API_BASE}/api/feedback`, fetchOpts({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    document.querySelectorAll(".fb-btn").forEach(b => {
+      b.classList.remove("picked");
+      b.disabled = true;
+    });
+    btnEl.classList.add("picked");
+    if (statusEl) statusEl.textContent = "Зачувано за тренинг";
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "Грешка: " + err.message;
+  }
+}
+
 function renderSingleResult(e, cached = false) {
   const s = Number(e.safety_score || 5);
   const cls = scoreClass(s);
@@ -368,8 +341,24 @@ function renderSingleResult(e, cached = false) {
           ${e.id ? `<button class="btn-danger btn-sm" id="btnQuarantineRes" type="button">Блокирај</button>` : ""}
           <button class="btn-secondary btn-sm" style="flex:1;" id="btnOpenDash" type="button">Отвори во Конзола</button>
         </div>
+        <div class="fb-box">
+          <div class="fb-title">
+            <span>Оцени го AI одговорот (за тренинг)</span>
+            <span class="mono" id="fbStatus" style="color:var(--safe-fg);"></span>
+          </div>
+          <div class="fb-row">
+            <button class="fb-btn" data-label="correct" type="button">Точно</button>
+            <button class="fb-btn" data-label="false_positive" type="button">Лажен аларм</button>
+            <button class="fb-btn" data-label="false_negative" type="button">Пропуштен фишинг</button>
+          </div>
+        </div>
       </div>
     </div>`;
+
+  const statusEl = document.getElementById("fbStatus");
+  document.querySelectorAll(".fb-btn").forEach(btn => {
+    btn.addEventListener("click", () => submitTrainingFeedback(e, btn.dataset.label, btn, statusEl));
+  });
 
   const qBtn = document.getElementById("btnQuarantineRes");
   if (qBtn && e.id) {
@@ -397,11 +386,11 @@ function renderInboxSummary(scoredRows) {
   const warn = scoredRows.filter(r => Number(r.score) >= 4 && Number(r.score) <= 6).length;
   const safe = scoredRows.filter(r => Number(r.score) >= 7).length;
 
-  const listHtml = scoredRows.slice(0, 7).map(r => {
+  const listHtml = scoredRows.slice(0, 12).map(r => {
     const s = Number(r.score || 5);
     const cls = scoreClass(s);
     return `
-      <div class="inbox-item" style="cursor:default;">
+      <div class="inbox-item" data-open-idx="${Number(r.idx)}" title="Кликни за да го отвориш мејлот во прелистувачот">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <strong style="font-size:12px;">${esc(r.sender_name || r.sender_email || "Непознат")}</strong>
           <span class="badge res-${cls}">${s}/10</span>
@@ -417,8 +406,24 @@ function renderInboxSummary(scoredRows) {
       <div class="kpi-cell"><div class="kpi-label">Сомнителни</div><div class="kpi-val kpi-warn">${warn}</div></div>
       <div class="kpi-cell"><div class="kpi-label">Сигурни</div><div class="kpi-val kpi-safe">${safe}</div></div>
     </div>
-    ${listHtml}
+    <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Кликни на мејл за да се отвори директно во прелистувачот:</div>
+    <div style="max-height:280px; overflow-y:auto;">${listHtml}</div>
   `;
+
+  document.querySelectorAll(".inbox-item[data-open-idx]").forEach(el => {
+    el.addEventListener("click", async () => {
+      if (activeTabId === null || !chrome.scripting) return;
+      const idx = Number(el.getAttribute("data-open-idx"));
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: activeTabId },
+          func: pageOpenRowFn,
+          args: [idx],
+        });
+        window.close();
+      } catch (_e) {}
+    });
+  });
 }
 
 async function autoScanCurrentTab() {
@@ -435,10 +440,10 @@ async function autoScanCurrentTab() {
       chrome.tabs.query({ active: true, currentWindow: true }, resolve)
     );
     if (!tabs || !tabs[0]) throw new Error("Нема активен таб");
-    const tabId = tabs[0].id;
+    activeTabId = tabs[0].id;
 
     const results = await chrome.scripting.executeScript({
-      target: { tabId },
+      target: { tabId: activeTabId },
       func: pageScanFn,
     });
     const scan = results && results[0] ? results[0].result : null;
@@ -464,7 +469,7 @@ async function autoScanCurrentTab() {
       }));
 
       await chrome.scripting.executeScript({
-        target: { tabId },
+        target: { tabId: activeTabId },
         func: pageInjectBadgesFn,
         args: [scoredRows],
       });
@@ -505,34 +510,13 @@ async function autoScanCurrentTab() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  await loadConfig();
   await checkHealth();
   await autoScanCurrentTab();
-
-  document.querySelectorAll(".tab").forEach(t =>
-    t.addEventListener("click", () => switchTab(t.dataset.tab))
-  );
 
   document.getElementById("btnAutoFill").addEventListener("click", () => autoScanCurrentTab());
   document.getElementById("openFullApp").addEventListener("click", ev => {
     ev.preventDefault();
     openUrl(API_BASE);
-  });
-
-  document.getElementById("btnPresetLocal").addEventListener("click", () => {
-    document.getElementById("apiBaseInput").value = "http://127.0.0.1:8000";
-  });
-  document.getElementById("btnPresetRepoRun").addEventListener("click", () => {
-    document.getElementById("apiBaseInput").value = "https://team69--ajhak.reporun.finki.net.mk";
-  });
-  document.getElementById("btnSaveSettings").addEventListener("click", async () => {
-    const msg = document.getElementById("settingsMsg");
-    if (!saveConfig(document.getElementById("apiBaseInput").value)) {
-      msg.textContent = "Внеси валиден http:// или https:// URL.";
-      return;
-    }
-    msg.textContent = "Зачувано.";
-    await checkHealth();
   });
 
   document.getElementById("scanForm").addEventListener("submit", async ev => {

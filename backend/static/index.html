@@ -459,6 +459,9 @@
       <div class="nav-item" data-view="audit" onclick="switchView('audit')">
         <span class="nav-label">Ревизорски дневник</span><span class="nav-count" id="cnt-audit">0</span>
       </div>
+      <div class="nav-item" data-view="training" onclick="switchView('training')">
+        <span class="nav-label">Тренинг податоци</span><span class="nav-count" id="cnt-training">0</span>
+      </div>
     </aside>
 
     <!-- Middle Email List -->
@@ -586,6 +589,7 @@
         document.getElementById("cnt-deleted").textContent = st.counts.deleted;
         document.getElementById("cnt-vendors").textContent = st.counts.trusted_vendors;
         document.getElementById("cnt-audit").textContent = st.counts.audit_events;
+        document.getElementById("cnt-training").textContent = st.counts.training_feedback || 0;
         const mCount = (st.available_models || []).length;
         document.getElementById("modelStatusText").textContent = `${st.qwen_model} · ${mCount} models`;
       } catch {
@@ -611,11 +615,13 @@
         deleted: "Корпа",
         vendors: "Доверливи и Блоклиста",
         audit: "Ревизорски дневник",
+        training: "Тренинг податоци (AI)",
       };
       document.getElementById("listTitle").textContent = titles[view] || view;
 
       if (view === "vendors") { await renderVendorsView(); return; }
       if (view === "audit") { await renderAuditView(); return; }
+      if (view === "training") { await renderTrainingView(); return; }
       await loadEmails(view);
     }
 
@@ -733,6 +739,14 @@
               ${!isQuarantined && !isSigned ? `<button class="btn-danger btn-sm" onclick="quarantineEmail(${e.id})">Карантин и блокирај</button>` : ""}
               ${!isDeleted ? `<button class="btn-secondary btn-sm" onclick="deleteEmail(${e.id})">Премести во корпа</button>` : `<button class="btn-primary btn-sm" onclick="restoreEmail(${e.id})">Врати од корпа</button>`}
               ${(e.safety_score <= 6 || isQuarantined) && !isSigned ? `<button class="btn-warn btn-sm" onclick="toggleOverrideBox()">Отклучи (Override)</button>` : ""}
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span style="font-size:11.5px; font-weight:600; color:var(--muted);">Оцени го AI одговорот (за тренинг на идни модели):</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-secondary btn-sm" onclick="submitDashFeedback(${e.id}, 'correct')">Точно</button>
+                <button class="btn-secondary btn-sm" onclick="submitDashFeedback(${e.id}, 'false_positive')">Лажен аларм</button>
+                <button class="btn-danger btn-sm" onclick="submitDashFeedback(${e.id}, 'false_negative')">Пропуштен фишинг</button>
+              </div>
             </div>
             <div id="overrideBox" style="display:none; margin-top:12px; padding:12px; background:var(--bg); border-radius:6px; border:1px solid var(--border-strong);">
               <div style="font-weight:600; font-size:12.5px; margin-bottom:8px;">Пишано образложение за отклучување (не одобрува плаќање автоматски)</div>
@@ -1098,6 +1112,53 @@
                     </tr>`).join("")}
                 </tbody>
               </table>` : `<div style="padding:16px; font-size:12.5px; color:var(--muted);">Црната листа е празна.</div>`}
+          </div>
+        </div>`;
+    }
+
+    async function submitDashFeedback(emailId, label) {
+      try {
+        await api("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email_id: emailId, user_label: label, reviewer: "dashboard-reviewer" }),
+        });
+        showToast("Оценката е зачувана во тренинг базата.");
+        await loadStatus();
+      } catch (err) { showToast("Грешка: " + err.message); }
+    }
+
+    async function renderTrainingView() {
+      const data = await api("/api/feedback?limit=200");
+      const rows = data.feedback || [];
+      document.getElementById("emailList").innerHTML =
+        `<div style="padding:16px; font-size:12.5px; color:var(--muted);">Човечки означени AI оценки спремни за извоз и тренирање на идни phishing модели.</div>`;
+      document.getElementById("detailPane").innerHTML = `
+        <div class="panel-box">
+          <div class="panel-head">
+            <span>Тренинг податоци (${rows.length})</span>
+            <div style="display:flex; gap:6px;">
+              <a class="btn-link btn-primary btn-sm" href="/api/feedback/export?format=jsonl">Export JSONL</a>
+              <a class="btn-link btn-secondary btn-sm" href="/api/feedback/export?format=csv">Export CSV</a>
+              <a class="btn-link btn-secondary btn-sm" href="/api/feedback/export?format=json">Export JSON</a>
+            </div>
+          </div>
+          <div class="panel-body" style="padding:0;">
+            ${rows.length ? `
+              <table>
+                <thead><tr><th>#</th><th>Време (UTC)</th><th>Испраќач</th><th>Наслов</th><th>AI Оценка</th><th>Човечка ознака</th></tr></thead>
+                <tbody>
+                  ${rows.map(r => `
+                    <tr>
+                      <td class="mono">${r.id}</td>
+                      <td class="mono" style="font-size:11px;">${esc(r.created_at)}</td>
+                      <td class="mono" style="font-size:11.5px;">${esc(r.sender_email || r.sender_name)}</td>
+                      <td>${esc(r.subject)}</td>
+                      <td class="mono">${r.ai_score ?? "-"}/10</td>
+                      <td><span class="score-badge ${r.user_label === 'correct' ? 'score-safe' : (r.user_label === 'false_negative' ? 'score-crit' : 'score-warn')}">${esc(r.user_label)}</span></td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>` : `<div style="padding:20px; font-size:12.5px; color:var(--muted);">Сè уште нема означени примери. Оцени било кој AI резултат од екстензијата или од конзолата за да се појави овде.</div>`}
           </div>
         </div>`;
     }

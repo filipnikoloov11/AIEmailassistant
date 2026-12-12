@@ -31,7 +31,7 @@
       padding: 0;
       width: 416px;
       min-width: 360px;
-      min-height: 540px;
+      min-height: 520px;
       font-family: var(--sans);
       background: var(--bg);
       color: var(--ink);
@@ -40,10 +40,7 @@
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
-    :focus-visible {
-      outline: 2px solid var(--ink);
-      outline-offset: 2px;
-    }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; animation: none !important; }
     }
@@ -89,27 +86,7 @@
     .dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
     .dot.off { background: #dc2626; }
 
-    .tabs {
-      display: flex;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0 10px;
-      gap: 4px;
-    }
-    .tab {
-      padding: 9px 10px;
-      cursor: pointer;
-      font-weight: 500;
-      font-size: 12px;
-      color: var(--muted);
-      border-bottom: 2px solid transparent;
-      transition: color 0.15s ease;
-    }
-    .tab:hover { color: var(--ink); }
-    .tab.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
-
     .panel { padding: 14px; }
-    .hidden { display: none; }
 
     label {
       display: block;
@@ -154,7 +131,7 @@
     .btn-secondary:hover:not(:disabled) { background: var(--subtle); }
     .btn-danger { background: var(--surface); color: var(--crit-fg); border-color: var(--crit-bd); }
     .btn-danger:hover:not(:disabled) { background: var(--crit-bg); }
-    .btn-sm { padding: 5px 10px; font-size: 11.5px; }
+    .btn-sm { padding: 5px 9px; font-size: 11.5px; }
 
     .scanning-box {
       background: var(--surface);
@@ -169,7 +146,6 @@
       font-weight: 500;
     }
 
-    /* Precision verdict card: hairline border + top severity strip */
     .verdict-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -206,12 +182,7 @@
       margin-bottom: 8px;
       word-break: break-all;
     }
-    .summary-text {
-      font-size: 12.5px;
-      color: var(--ink);
-      margin: 0 0 8px;
-      line-height: 1.5;
-    }
+    .summary-text { font-size: 12.5px; color: var(--ink); margin: 0 0 8px; line-height: 1.5; }
     .rec-bar {
       font-size: 11.5px;
       color: var(--ink-2);
@@ -221,29 +192,40 @@
       padding: 6px 9px;
       margin-bottom: 10px;
     }
-    ul.flags {
-      margin: 0 0 12px;
-      padding-left: 16px;
-      font-size: 12px;
-      color: var(--ink-2);
-      line-height: 1.45;
-    }
+    ul.flags { margin: 0 0 10px; padding-left: 16px; font-size: 12px; color: var(--ink-2); line-height: 1.45; }
     ul.flags li { margin-bottom: 4px; }
     .card-actions { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 
-    /* Compact summary strip for inbox scan */
-    .kpi-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 10px;
+    /* Feedback / AI training labeling strip */
+    .fb-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
     }
-    .kpi-cell {
-      background: var(--surface);
+    .fb-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .fb-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .fb-btn {
+      padding: 5px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--subtle);
+      color: var(--ink-2);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 10px;
+      border-radius: 5px;
     }
+    .fb-btn:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); background: var(--surface); }
+    .fb-btn.picked { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+    .kpi-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
     .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
     .kpi-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; margin-top: 2px; }
     .kpi-crit { color: var(--crit-fg); }
@@ -257,9 +239,9 @@
       padding: 8px 10px;
       margin-bottom: 6px;
       cursor: pointer;
-      transition: border-color 0.15s ease;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .inbox-item:hover { border-color: var(--ink); }
+    .inbox-item:hover { border-color: var(--ink); background: var(--subtle); }
     .badge {
       font-family: var(--mono);
       font-variant-numeric: tabular-nums;
@@ -281,12 +263,7 @@
       border-radius: 6px;
       padding: 8px 11px;
     }
-    details.manual-box summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 12px;
-      color: var(--ink-2);
-    }
+    details.manual-box summary { cursor: pointer; font-weight: 600; font-size: 12px; color: var(--ink-2); }
 
     .footer-bar {
       padding: 9px 14px;
@@ -317,13 +294,6 @@
     </div>
   </header>
 
-  <div class="tabs" role="tablist">
-    <div class="tab active" id="tabScan" data-tab="scan" role="tab">Инспекција</div>
-    <div class="tab" id="tabInbox" data-tab="inbox" role="tab">Историја</div>
-    <div class="tab" id="tabSettings" data-tab="settings" role="tab">Сервер</div>
-  </div>
-
-  <!-- Tab 1: Auto-Scan + Manual Check -->
   <div class="panel" id="panelScan">
     <div id="resultContainer">
       <div class="scanning-box">Се скенира активниот таб...</div>
@@ -356,26 +326,6 @@
         <button type="submit" class="btn-primary" id="btnAnalyze">Анализирај со Qwen4</button>
       </form>
     </details>
-  </div>
-
-  <!-- Tab 2: Recent Checks -->
-  <div class="panel hidden" id="panelInbox">
-    <div id="recentList" style="color:var(--muted);">Вчитување...</div>
-  </div>
-
-  <!-- Tab 3: Server Settings -->
-  <div class="panel hidden" id="panelSettings">
-    <label for="apiBaseInput">Backend URL (RepoRun или локално)</label>
-    <input type="text" id="apiBaseInput" class="mono" value="https://team69--ajhak.reporun.finki.net.mk" />
-    <div style="display:flex; gap:6px; margin-top:8px;">
-      <button class="btn-secondary btn-sm" id="btnPresetRepoRun" type="button">RepoRun team69</button>
-      <button class="btn-secondary btn-sm" id="btnPresetLocal" type="button">Localhost :8000</button>
-    </div>
-    <button class="btn-primary" id="btnSaveSettings" type="button">Зачувај и тестирај</button>
-    <p id="settingsMsg" style="font-size:11.5px; color:var(--muted); margin-top:8px;"></p>
-    <p style="font-size:11px; color:var(--muted); margin-top:6px; line-height:1.45;">
-      API клучевите остануваат исклучиво на серверот; екстензијата испраќа само метаподатоци и текст на мејлот.
-    </p>
   </div>
 
   <div class="footer-bar">
