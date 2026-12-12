@@ -142,19 +142,25 @@ async def serve_test_mail():
 
 
 @app.get("/download-extension")
-async def download_extension():
-    """One-click download of vezilka-extension.zip built directly from extension/."""
+async def download_extension(browser: str = "default"):
+    """One-click download of vezilka-extension.zip; ?browser=brave adds incognito:split."""
     if not EXTENSION_DIR.exists():
         raise HTTPException(status_code=404, detail="Extension folder not found")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in sorted(EXTENSION_DIR.iterdir()):
             if p.is_file() and p.name not in ("README.md", "content.js"):
-                zf.write(p, arcname=p.name)
+                if p.name == "manifest.json" and browser.lower() in ("brave", "chrome", "edge"):
+                    mf = json.loads(p.read_text(encoding="utf-8"))
+                    mf["incognito"] = "split"
+                    zf.writestr("manifest.json", json.dumps(mf, ensure_ascii=False, indent=2))
+                else:
+                    zf.write(p, arcname=p.name)
+    fname = "vezilka-extension-brave.zip" if browser.lower() in ("brave", "chrome", "edge") else "vezilka-extension.zip"
     return Response(
         content=buf.getvalue(),
         media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="vezilka-extension.zip"'},
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 
 
