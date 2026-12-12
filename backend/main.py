@@ -1,15 +1,17 @@
 import hashlib
+import io
 import json
 import logging
 import re
 import uuid
+import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -137,6 +139,23 @@ async def serve_test_mail():
     if not f.exists():
         return HTMLResponse("<h1>Test mail page not found</h1>")
     return HTMLResponse(f.read_text(encoding="utf-8"))
+
+
+@app.get("/download-extension")
+async def download_extension():
+    """One-click download of vezilka-extension.zip built directly from extension/."""
+    if not EXTENSION_DIR.exists():
+        raise HTTPException(status_code=404, detail="Extension folder not found")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(EXTENSION_DIR.iterdir()):
+            if p.is_file() and p.name not in ("README.md", "content.js"):
+                zf.write(p, arcname=p.name)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="vezilka-extension.zip"'},
+    )
 
 
 @app.get("/health")
