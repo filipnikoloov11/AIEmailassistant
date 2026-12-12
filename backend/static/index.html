@@ -9,19 +9,20 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #fafafa;
+      --bg: #f6f6f4;
       --surface: #ffffff;
-      --subtle: #f4f4f5;
-      --border: #e4e4e7;
-      --border-strong: #d4d4d8;
-      --ink: #09090b;
-      --ink-2: #3f3f46;
-      --muted: #71717a;
-      --btn: #18181b;
-      --btn-hover: #27272a;
-      --safe-bg: #ecfdf5; --safe-fg: #047857; --safe-bd: #a7f3d0;
-      --warn-bg: #fffbeb; --warn-fg: #b45309; --warn-bd: #fde68a;
-      --crit-bg: #fef2f2; --crit-fg: #dc2626; --crit-bd: #fecaca;
+      --subtle: #efefec;
+      --border: #e4e4e0;
+      --border-strong: #d4d4cf;
+      --ink: #111315;
+      --ink-2: #3f444c;
+      --muted: #6c727c;
+      --btn: #111315;
+      --btn-hover: #272a30;
+      --safe-bg: #eefaf4; --safe-fg: #046c4e; --safe-bd: #b7e8d2; --safe-bar: #059669;
+      --warn-bg: #fef9ec; --warn-fg: #9a4a06; --warn-bd: #f7dc9b; --warn-bar: #d97706;
+      --crit-bg: #fef1f2; --crit-fg: #be123c; --crit-bd: #fbc5cc; --crit-bar: #e11d48;
+      --shadow-xs: 0 1px 2px rgba(17, 19, 21, 0.04);
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -122,10 +123,53 @@
     .btn-safe:hover:not(:disabled) { background: #065f46; }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
 
+    /* Top Telemetry Overview Strip — unified hairline bar, zero card-in-card slop */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .t-cell {
+      padding: 8px 18px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .t-cell:last-child { border-right: none; }
+    .t-label { font-size: 11px; color: var(--muted); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+    .t-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .t-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+
+    /* Precision 10-segment threat meter + sender monogram */
+    .meter { display: inline-flex; gap: 2.5px; align-items: center; }
+    .meter-seg { width: 4px; height: 14px; border-radius: 1.5px; background: rgba(17, 19, 21, 0.12); }
+    .meter-seg.on-safe { background: var(--safe-bar); }
+    .meter-seg.on-warn { background: var(--warn-bar); }
+    .meter-seg.on-crit { background: var(--crit-bar); }
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
     /* Three-column Swiss App Shell */
     .layout {
       display: grid;
-      grid-template-columns: 212px 360px 1fr;
+      grid-template-columns: 224px 370px 1fr;
       flex: 1;
       min-height: 0;
     }
@@ -288,7 +332,8 @@
     .panel-box {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 9px;
+      box-shadow: var(--shadow-xs);
       margin-bottom: 14px;
       overflow: hidden;
     }
@@ -435,32 +480,62 @@
     </div>
   </header>
 
+  <!-- Unified Hairline Telemetry Strip -->
+  <div class="telemetry-strip">
+    <div class="t-cell"><span class="t-label">Вкупно скенирани</span><span class="t-val" id="kpi-total">0</span></div>
+    <div class="t-cell"><span class="t-label"><span class="t-dot" style="background:var(--crit-bar);"></span>Критични (1–3)</span><span class="t-val" style="color:var(--crit-fg);" id="kpi-crit">0</span></div>
+    <div class="t-cell"><span class="t-label"><span class="t-dot" style="background:var(--warn-bar);"></span>Сомнителни (4–6)</span><span class="t-val" style="color:var(--warn-fg);" id="kpi-warn">0</span></div>
+    <div class="t-cell"><span class="t-label"><span class="t-dot" style="background:var(--safe-bar);"></span>Сигурни (7–10)</span><span class="t-val" style="color:var(--safe-fg);" id="kpi-safe">0</span></div>
+    <div class="t-cell"><span class="t-label">Тренинг ознаки</span><span class="t-val" id="kpi-fb">0</span></div>
+  </div>
+
   <div class="layout">
     <!-- Left Navigation -->
     <aside class="nav-col">
       <div class="nav-section">Пошта</div>
       <div class="nav-item active" data-view="inbox" onclick="switchView('inbox')">
-        <span class="nav-label">Приемно сандаче</span><span class="nav-count" id="cnt-inbox">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          Приемно сандаче
+        </span><span class="nav-count" id="cnt-inbox">0</span>
       </div>
       <div class="nav-item" data-view="quarantined" onclick="switchView('quarantined')">
-        <span class="nav-label">Карантин</span><span class="nav-count" id="cnt-quarantined">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          Карантин
+        </span><span class="nav-count" id="cnt-quarantined">0</span>
       </div>
       <div class="nav-item" data-view="signed" onclick="switchView('signed')">
-        <span class="nav-label">Одобрени</span><span class="nav-count" id="cnt-signed">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          Одобрени
+        </span><span class="nav-count" id="cnt-signed">0</span>
       </div>
       <div class="nav-item" data-view="deleted" onclick="switchView('deleted')">
-        <span class="nav-label">Корпа</span><span class="nav-count" id="cnt-deleted">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Корпа
+        </span><span class="nav-count" id="cnt-deleted">0</span>
       </div>
 
-      <div class="nav-section">Регистри</div>
+      <div class="nav-section">Регистри и AI</div>
       <div class="nav-item" data-view="vendors" onclick="switchView('vendors')">
-        <span class="nav-label">Доверливи и Блоклиста</span><span class="nav-count" id="cnt-vendors">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Доверливи и Блоклиста
+        </span><span class="nav-count" id="cnt-vendors">0</span>
       </div>
       <div class="nav-item" data-view="audit" onclick="switchView('audit')">
-        <span class="nav-label">Ревизорски дневник</span><span class="nav-count" id="cnt-audit">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Ревизорски дневник
+        </span><span class="nav-count" id="cnt-audit">0</span>
       </div>
       <div class="nav-item" data-view="training" onclick="switchView('training')">
-        <span class="nav-label">Тренинг податоци</span><span class="nav-count" id="cnt-training">0</span>
+        <span class="nav-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          Тренинг податоци
+        </span><span class="nav-count" id="cnt-training">0</span>
       </div>
     </aside>
 
@@ -580,6 +655,19 @@
       return data;
     }
 
+    function renderMeter(score) {
+      const n = Math.max(1, Math.min(10, Number(score || 5)));
+      const cls = scoreClass(n);
+      let segs = "";
+      for (let i = 1; i <= 10; i++) segs += `<span class="meter-seg ${i <= n ? `on-${cls}` : ""}"></span>`;
+      return `<span class="meter" aria-hidden="true">${segs}</span>`;
+    }
+
+    function initialLetter(name, email) {
+      const src = (name || email || "?").trim();
+      return src ? src[0].toUpperCase() : "?";
+    }
+
     async function loadStatus() {
       try {
         const st = await api("/api/status");
@@ -590,6 +678,8 @@
         document.getElementById("cnt-vendors").textContent = st.counts.trusted_vendors;
         document.getElementById("cnt-audit").textContent = st.counts.audit_events;
         document.getElementById("cnt-training").textContent = st.counts.training_feedback || 0;
+        document.getElementById("kpi-total").textContent = st.counts.total;
+        document.getElementById("kpi-fb").textContent = st.counts.training_feedback || 0;
         const mCount = (st.available_models || []).length;
         document.getElementById("modelStatusText").textContent = `${st.qwen_model} · ${mCount} models`;
       } catch {
@@ -628,6 +718,11 @@
     async function loadEmails(status) {
       const data = await api(`/api/emails?status=${status}`);
       emails = data.emails || [];
+      if (status === "inbox") {
+        document.getElementById("kpi-crit").textContent = emails.filter(e => Number(e.safety_score) <= 3).length;
+        document.getElementById("kpi-warn").textContent = emails.filter(e => Number(e.safety_score) >= 4 && Number(e.safety_score) <= 6).length;
+        document.getElementById("kpi-safe").textContent = emails.filter(e => Number(e.safety_score) >= 7).length;
+      }
       renderEmailList();
       if (emails.length > 0) {
         const stillExists = emails.some(e => e.id === selectedEmailId);
@@ -663,15 +758,18 @@
           ? `${fmtNum(e.extracted.total_amount)} ${esc(e.extracted.currency || 'MKD')}`
           : esc(e.extracted?.category || e.safety_verdict);
         return `
-          <div class="email-card ${e.id === selectedEmailId ? 'selected' : ''}" onclick="selectEmail(${e.id})">
-            <div class="email-card-top">
-              <span class="sender-name">${esc(e.sender_name)}</span>
-              <span class="score-badge score-${cls}">${e.safety_score}/10</span>
-            </div>
-            <div class="email-subject">${esc(e.subject)}</div>
-            <div class="email-meta">
-              <span>${esc(e.sender_email)}</span>
-              <span>${rightMeta}</span>
+          <div class="email-card ${e.id === selectedEmailId ? 'selected' : ''}" onclick="selectEmail(${e.id})" style="display:flex; gap:10px; align-items:flex-start;">
+            <span class="avatar">${esc(initialLetter(e.sender_name, e.sender_email))}</span>
+            <div style="flex:1; min-width:0;">
+              <div class="email-card-top">
+                <span class="sender-name">${esc(e.sender_name)}</span>
+                <span class="score-badge score-${cls}">${e.safety_score}/10</span>
+              </div>
+              <div class="email-subject">${esc(e.subject)}</div>
+              <div class="email-meta">
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:170px;">${esc(e.sender_email)}</span>
+                <span>${rightMeta}</span>
+              </div>
             </div>
           </div>`;
       }).join("");
@@ -726,6 +824,7 @@
             <div class="sev-left">
               ${ICONS[cls]}
               <span>${esc(e.safety_verdict)}</span>
+              ${renderMeter(e.safety_score)}
               <span class="score-badge score-${cls}">${e.safety_score} / 10</span>
               ${ex.category ? `<span class="mono" style="font-size:11.5px; opacity:0.85;">· ${esc(ex.category)}</span>` : ""}
               ${hasOverride ? `<span class="score-badge score-warn">Override</span>` : ""}

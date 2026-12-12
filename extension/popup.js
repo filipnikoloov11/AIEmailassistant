@@ -311,6 +311,21 @@ async function submitTrainingFeedback(e, userLabel, btnEl, statusEl) {
   }
 }
 
+function renderMeter(score) {
+  const n = Math.max(1, Math.min(10, Number(score || 5)));
+  const cls = scoreClass(n);
+  let segs = "";
+  for (let i = 1; i <= 10; i++) {
+    segs += `<span class="meter-seg ${i <= n ? `on-${cls}` : ""}"></span>`;
+  }
+  return `<span class="meter" aria-hidden="true">${segs}</span>`;
+}
+
+function initialLetter(name, email) {
+  const src = (name || email || "?").trim();
+  return src ? src[0].toUpperCase() : "?";
+}
+
 function renderSingleResult(e, cached = false) {
   const s = Number(e.safety_score || 5);
   const cls = scoreClass(s);
@@ -330,10 +345,19 @@ function renderSingleResult(e, cached = false) {
           ${ICONS[cls]}
           <span>${verdictLabel(s)}</span>
         </div>
-        <span class="score-mono">${s} / 10</span>
+        <div class="score-cluster">
+          ${renderMeter(s)}
+          <span class="score-mono">${s}/10</span>
+        </div>
       </div>
       <div class="verdict-body">
-        <div class="meta-line">${esc(e.sender_email || e.sender_name)} · ${esc(category)} · ${cached ? "cached" : "qwen4"}</div>
+        <div class="sender-chip">
+          <span class="avatar">${esc(initialLetter(e.sender_name, e.sender_email))}</span>
+          <div style="min-width:0;">
+            <div style="font-weight:600; font-size:12.5px; color:var(--ink);">${esc(e.sender_name || e.sender_email)}</div>
+            <div class="meta-line">${esc(e.sender_email || "")} · ${esc(category)} · ${cached ? "cached" : "qwen4"}</div>
+          </div>
+        </div>
         <p class="summary-text">${esc(summary)}</p>
         <div class="rec-bar"><strong>Препорака:</strong> ${esc(action)}</div>
         ${flagsHtml}
@@ -391,12 +415,15 @@ function renderInboxSummary(scoredRows) {
     const cls = scoreClass(s);
     return `
       <div class="inbox-item" data-open-idx="${Number(r.idx)}" title="Кликни за да го отвориш мејлот во прелистувачот">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-          <strong style="font-size:12px;">${esc(r.sender_name || r.sender_email || "Непознат")}</strong>
-          <span class="badge res-${cls}">${s}/10</span>
+        <span class="avatar">${esc(initialLetter(r.sender_name, r.sender_email))}</span>
+        <div class="inbox-item-main">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <strong style="font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(r.sender_name || r.sender_email || "Непознат")}</strong>
+            <span class="badge res-${cls}">${s}/10</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--ink-2); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(r.subject)}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:1px;">${esc(r.reason)}</div>
         </div>
-        <div style="font-size:11.5px; color:#27272a; margin-top:2px;">${esc(r.subject)}</div>
-        <div style="font-size:11px; color:#71717a; margin-top:2px;">${esc(r.reason)}</div>
       </div>`;
   }).join("");
 
@@ -407,7 +434,7 @@ function renderInboxSummary(scoredRows) {
       <div class="kpi-cell"><div class="kpi-label">Сигурни</div><div class="kpi-val kpi-safe">${safe}</div></div>
     </div>
     <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Кликни на мејл за да се отвори директно во прелистувачот:</div>
-    <div style="max-height:280px; overflow-y:auto;">${listHtml}</div>
+    <div class="inbox-list-wrap">${listHtml}</div>
   `;
 
   document.querySelectorAll(".inbox-item[data-open-idx]").forEach(el => {
