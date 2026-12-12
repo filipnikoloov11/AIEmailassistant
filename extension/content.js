@@ -1,4 +1,4 @@
-// Vezilka Mail Guard — Always-On auto-tagger & Shadow DOM inline AI security panel.
+// Vezilka Mail Guard — Persistent Always-On auto-tagger & pinned Shadow DOM security panel.
 (() => {
   if (window.__vzContentLoaded) return;
   window.__vzContentLoaded = true;
@@ -9,6 +9,8 @@
   let lastInboxSig = "";
   let lastEmailSig = "";
   let inFlight = false;
+  let minimized = false;
+  let currentState = { mode: "idle" };
 
   const isVisible = el => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
 
@@ -27,7 +29,7 @@
 
   function verdictText(s) {
     const n = Number(s || 5);
-    if (n <= 3) return "Критичен ризик — можен фишинг";
+    if (n <= 3) return "Критичен ризик — фишинг";
     if (n <= 6) return "Потребна проверка";
     return "Потврдено безбеден";
   }
@@ -45,8 +47,8 @@
     });
   }
 
-  function removeInlinePanel() {
-    const host = document.getElementById("vz-inline-panel-host");
+  function removeDock() {
+    const host = document.getElementById("vz-persistent-dock");
     if (host) host.remove();
   }
 
@@ -54,10 +56,245 @@
     document.querySelectorAll(".vz-injected-badge").forEach(b => b.remove());
   }
 
+  function ensureDock() {
+    let host = document.getElementById("vz-persistent-dock");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "vz-persistent-dock";
+      // Mounted on documentElement so Gmail/Outlook SPA navigation NEVER removes it
+      host.style.cssText = "position:fixed; top:12px; right:18px; z-index:2147483640; pointer-events:auto;";
+      document.documentElement.appendChild(host);
+      host.attachShadow({ mode: "open" });
+    }
+    return host.shadowRoot;
+  }
+
+  function renderDock(state) {
+    if (!alwaysOn) { removeDock(); return; }
+    currentState = state;
+    const shadow = ensureDock();
+
+    const css = `
+      <style>
+        :host { all: initial; font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        * { box-sizing: border-box; }
+        .dock {
+          width: 372px;
+          max-width: calc(100vw - 32px);
+          background: #ffffff;
+          border: 1px solid #ece3d3;
+          border-top: 3px solid #d7263d;
+          border-radius: 9px;
+          color: #181414;
+          font-size: 12.5px;
+          line-height: 1.48;
+          box-shadow: 0 8px 24px rgba(24, 20, 20, 0.14);
+          overflow: hidden;
+        }
+        .dock.mini { width: auto; }
+        .bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 9px 12px;
+          background: #fbf6ee;
+          border-bottom: 1px solid #ece3d3;
+        }
+        .dock.mini .bar { border-bottom: none; }
+        .bar-crit { background: #fdf1f2; color: #b61e32; border-bottom-color: #f5c2c9; }
+        .bar-warn { background: #fef9e7; color: #8c6500; border-bottom-color: #ecd482; }
+        .bar-safe { background: #eef9f3; color: #046c4e; border-bottom-color: #b5e4cc; }
+        .left { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 12.5px; min-width: 0; }
+        .mark {
+          width: 18px; height: 18px; border-radius: 4px; background: #d7263d; color: #fff;
+          display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+        .meter { display: inline-flex; gap: 2px; }
+        .seg { width: 3.5px; height: 11px; border-radius: 1px; background: rgba(24,20,20,0.12); }
+        .seg.on-crit { background: #d7263d; }
+        .seg.on-warn { background: #dcae10; }
+        .seg.on-safe { background: #059669; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; }
+        .min-btn {
+          background: transparent; border: 1px solid rgba(24,20,20,0.18); color: inherit;
+          width: 22px; height: 22px; border-radius: 4px; cursor: pointer; font-weight: 700;
+          display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1;
+        }
+        .min-btn:hover { background: rgba(24,20,20,0.08); }
+        .body { padding: 11px 12px; background: #ffffff; max-height: 62vh; overflow-y: auto; }
+        .summary { margin: 0 0 8px; color: #181414; font-size: 12.5px; }
+        .flags { margin: 0 0 9px; padding-left: 16px; color: #4a423c; font-size: 12px; }
+        .flags li { margin-bottom: 3px; }
+        .kpi { display: flex; gap: 10px; font-size: 11.5px; color: #4a423c; padding: 8px 12px; background: #ffffff; }
+        .kpi strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .foot {
+          display: flex; flex-direction: column; gap: 7px;
+          padding-top: 9px; border-top: 1px solid #ece3d3;
+        }
+        .fb-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .fb-lbl { font-size: 11px; color: #7a7067; display: flex; justify-content: space-between; }
+        button.act {
+          font-family: inherit; font-size: 11px; font-weight: 600;
+          padding: 5px 6px; border-radius: 5px;
+          border: 1px solid #dfd3c0; background: #fbf6ee; color: #181414; cursor: pointer;
+        }
+        button.act:hover:not(:disabled) { border-color: #181414; background: #ffffff; }
+        button.act:disabled { opacity: 0.55; cursor: not-allowed; }
+        button.act.picked { background: #181414; color: #ffffff; border-color: #181414; }
+        button.danger { color: #b61e32; border-color: #f5c2c9; background: #fdf1f2; width: 100%; }
+        button.danger:hover:not(:disabled) { background: #d7263d; color: #ffffff; border-color: #d7263d; }
+      </style>
+    `;
+
+    const shieldSvg = `<span class="mark"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>`;
+
+    if (minimized) {
+      const scoreBadge = state.email ? `<span class="mono">${Number(state.email.safety_score)}/10</span>` : `<span class="mono">Always On</span>`;
+      const tier = state.email ? `bar-${scoreTier(state.email.safety_score)}` : "";
+      shadow.innerHTML = `${css}<div class="dock mini"><div class="bar ${tier}"><div class="left">${shieldSvg}<span>Везилка</span></div><div class="right">${scoreBadge}<button class="min-btn" id="btnToggleMin" title="Прошири">+</button></div></div></div>`;
+      shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = false; renderDock(currentState); });
+      return;
+    }
+
+    if (state.mode === "inbox") {
+      shadow.innerHTML = `${css}
+        <div class="dock">
+          <div class="bar">
+            <div class="left">${shieldSvg}<span>Везилка Mail Guard · Always On</span></div>
+            <div class="right"><button class="min-btn" id="btnToggleMin" title="Скриј">–</button></div>
+          </div>
+          <div class="kpi">
+            <span style="color:#b61e32;">Критични: <strong>${state.crit || 0}</strong></span>
+            <span style="color:#8c6500;">Сомнителни: <strong>${state.warn || 0}</strong></span>
+            <span style="color:#046c4e;">Сигурни: <strong>${state.safe || 0}</strong></span>
+          </div>
+        </div>`;
+      shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
+      return;
+    }
+
+    if (state.mode === "loading") {
+      shadow.innerHTML = `${css}
+        <div class="dock">
+          <div class="bar">
+            <div class="left">${shieldSvg}<span>Везилка анализира...</span></div>
+            <div class="right"><span class="mono">clef + qwen4</span><button class="min-btn" id="btnToggleMin">–</button></div>
+          </div>
+        </div>`;
+      shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
+      return;
+    }
+
+    if (state.mode === "error") {
+      shadow.innerHTML = `${css}
+        <div class="dock">
+          <div class="bar bar-crit">
+            <div class="left">${shieldSvg}<span>Везилка Mail Guard</span></div>
+            <div class="right"><button class="min-btn" id="btnToggleMin">–</button></div>
+          </div>
+          <div class="body"><p class="summary">${esc(state.error)}</p></div>
+        </div>`;
+      shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
+      return;
+    }
+
+    if (state.mode === "single" && state.email) {
+      const e = state.email;
+      const s = Number(e.safety_score || 5);
+      const tier = scoreTier(s);
+      const ex = e.extracted || {};
+      const summary = ex.summary || (e.flags && e.flags[0]) || "Нема детектирани фишинг индикатори.";
+      const flagsHtml = (e.flags || []).length
+        ? `<ul class="flags">${e.flags.slice(0, 4).map(f => `<li>${esc(f)}</li>`).join("")}</ul>`
+        : "";
+      let segs = "";
+      for (let i = 1; i <= 10; i++) segs += `<span class="seg ${i <= s ? `on-${tier}` : ""}"></span>`;
+
+      shadow.innerHTML = `${css}
+        <div class="dock">
+          <div class="bar bar-${tier}">
+            <div class="left">${shieldSvg}<span>${verdictText(s)}</span></div>
+            <div class="right">
+              <span class="meter">${segs}</span>
+              <span class="mono">${s}/10</span>
+              <button class="min-btn" id="btnToggleMin" title="Смали">–</button>
+            </div>
+          </div>
+          <div class="body">
+            <p class="summary">${esc(summary)}</p>
+            ${flagsHtml}
+            <div class="foot">
+              <div class="fb-lbl"><span>Оцени го AI одговорот (за тренинг)</span><span id="fbMsg" style="color:#046c4e;font-weight:600;"></span></div>
+              <div class="fb-row">
+                <button class="act" type="button" data-lbl="correct">Точно</button>
+                <button class="act" type="button" data-lbl="false_positive">Лажен аларм</button>
+                <button class="act" type="button" data-lbl="false_negative">Пропуштен фишинг</button>
+              </div>
+              ${e.id ? `<button class="act danger" type="button" id="btnBlock">Блокирај испраќач</button>` : ""}
+            </div>
+          </div>
+        </div>`;
+
+      shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
+
+      const fbMsg = shadow.getElementById("fbMsg");
+      shadow.querySelectorAll("button[data-lbl]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const label = btn.getAttribute("data-lbl");
+          shadow.querySelectorAll("button[data-lbl]").forEach(b => (b.disabled = true));
+          const res = await sendBg({
+            type: "SUBMIT_FEEDBACK",
+            feedback: {
+              email_id: e.id || null,
+              sender_name: e.sender_name || "",
+              sender_email: e.sender_email || "",
+              subject: e.subject || "",
+              body: e.body || "",
+              ai_score: s,
+              ai_verdict: e.safety_verdict || "",
+              ai_flags: e.flags || [],
+              user_label: label,
+              reviewer: "always-on-dock",
+            },
+          });
+          if (res.ok) {
+            btn.classList.add("picked");
+            if (fbMsg) fbMsg.textContent = "Зачувано";
+          } else {
+            shadow.querySelectorAll("button[data-lbl]").forEach(b => (b.disabled = false));
+            if (fbMsg) fbMsg.textContent = "Грешка";
+          }
+        });
+      });
+
+      const blockBtn = shadow.getElementById("btnBlock");
+      if (blockBtn && e.id) {
+        blockBtn.addEventListener("click", async () => {
+          blockBtn.disabled = true;
+          const res = await sendBg({ type: "QUARANTINE_EMAIL", emailId: e.id });
+          blockBtn.textContent = res.ok ? "Блокирано" : "Обиди се пак";
+          if (!res.ok) blockBtn.disabled = false;
+        });
+      }
+      return;
+    }
+
+    // Idle state (Always On active, waiting for inbox/email)
+    shadow.innerHTML = `${css}
+      <div class="dock mini">
+        <div class="bar">
+          <div class="left">${shieldSvg}<span>Везилка Always On</span></div>
+          <div class="right"><button class="min-btn" id="btnToggleMin">–</button></div>
+        </div>
+      </div>`;
+    shadow.getElementById("btnToggleMin").addEventListener("click", () => { minimized = true; renderDock(currentState); });
+  }
+
   function scanPage() {
     const host = window.location.hostname;
 
-    // 1. Test-mail inbox
     const testRows = Array.from(document.querySelectorAll('[data-vezilka-row="1"]')).filter(isVisible);
     if (testRows.length > 0) {
       return {
@@ -73,7 +310,6 @@
       };
     }
 
-    // 2. Gmail
     if (host.includes("mail.google.com")) {
       const openSubj = Array.from(document.querySelectorAll("h2.hP")).find(isVisible);
       if (openSubj) {
@@ -84,7 +320,6 @@
         if (bodyEl) {
           return {
             mode: "single",
-            anchor: bodyEl,
             email: {
               sender_name: senderEl ? (senderEl.getAttribute("name") || senderEl.innerText.trim()) : "",
               sender_email: senderEl ? (senderEl.getAttribute("email") || "") : "",
@@ -116,7 +351,6 @@
       }
     }
 
-    // 3. Outlook Web
     if (host.includes("outlook.")) {
       const bodyEl = Array.from(document.querySelectorAll('[aria-label="Message body"], .UniqueMessageBody')).find(isVisible);
       if (bodyEl && bodyEl.innerText.trim().length > 20) {
@@ -124,7 +358,6 @@
         const mailto = Array.from(document.querySelectorAll('a[href^="mailto:"]')).find(isVisible);
         return {
           mode: "single",
-          anchor: bodyEl,
           email: {
             sender_name: mailto ? mailto.innerText.trim() : "",
             sender_email: mailto ? mailto.getAttribute("href").replace(/^mailto:/i, "").trim() : "",
@@ -154,7 +387,6 @@
       }
     }
 
-    // 4. Test-mail open detail
     const elBody = document.getElementById("vezilka-body");
     if (isVisible(elBody)) {
       const elName = document.getElementById("vezilka-sender-name");
@@ -162,7 +394,6 @@
       const elSubj = document.getElementById("vezilka-subject");
       return {
         mode: "single",
-        anchor: elBody,
         email: {
           sender_name: elName ? elName.innerText.trim() : "",
           sender_email: elEmail ? elEmail.innerText.trim() : "",
@@ -183,7 +414,6 @@
       r.el.querySelectorAll(".vz-injected-badge").forEach(b => b.remove());
 
       const s = Number(item.score || 5);
-      // Vezilka AI palette: Crimson (#D7263D), Gold (#DCAE10), Forest (#046C4E) — NO z-index so sticky header stays on top!
       const bg = s <= 3 ? "#fdf1f2" : s <= 6 ? "#fef9e7" : "#eef9f3";
       const fg = s <= 3 ? "#b61e32" : s <= 6 ? "#8c6500" : "#046c4e";
       const bd = s <= 3 ? "#f5c2c9" : s <= 6 ? "#ecd482" : "#b5e4cc";
@@ -217,185 +447,12 @@
     });
   }
 
-  function mountInlinePanel(anchor, state) {
-    removeInlinePanel();
-    if (!anchor || !anchor.parentNode) return;
-
-    const host = document.createElement("div");
-    host.id = "vz-inline-panel-host";
-    host.style.cssText = "display:block; margin:0 0 14px 0;";
-    anchor.parentNode.insertBefore(host, anchor);
-
-    const shadow = host.attachShadow({ mode: "open" });
-
-    const css = `
-      <style>
-        :host { all: initial; font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-        * { box-sizing: border-box; }
-        .card {
-          background: #ffffff;
-          border: 1px solid #ece3d3;
-          border-top: 3px solid #d7263d;
-          border-radius: 8px;
-          color: #181414;
-          font-size: 13px;
-          line-height: 1.48;
-          overflow: hidden;
-          max-width: 780px;
-          box-shadow: 0 1px 3px rgba(24, 20, 20, 0.06);
-        }
-        .head {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          padding: 10px 14px;
-          border-bottom: 1px solid #ece3d3;
-          background: #fbf6ee;
-        }
-        .head-crit { background: #fdf1f2; color: #b61e32; border-bottom-color: #f5c2c9; }
-        .head-warn { background: #fef9e7; color: #8c6500; border-bottom-color: #ecd482; }
-        .head-safe { background: #eef9f3; color: #046c4e; border-bottom-color: #b5e4cc; }
-        .head-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
-        .score-wrap { display: flex; align-items: center; gap: 8px; }
-        .meter { display: inline-flex; gap: 2px; }
-        .seg { width: 4px; height: 12px; border-radius: 1.5px; background: rgba(24,20,20,0.12); }
-        .seg.on-crit { background: #d7263d; }
-        .seg.on-warn { background: #dcae10; }
-        .seg.on-safe { background: #059669; }
-        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12.5px; }
-        .body { padding: 12px 14px; background: #ffffff; }
-        .summary { margin: 0 0 8px; color: #181414; font-size: 13px; }
-        .flags { margin: 0 0 10px; padding-left: 18px; color: #4a423c; font-size: 12.5px; }
-        .flags li { margin-bottom: 3px; }
-        .foot {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 8px;
-          padding-top: 10px;
-          border-top: 1px solid #ece3d3;
-        }
-        .fb-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .fb-lbl { font-size: 11.5px; color: #7a7067; font-weight: 500; margin-right: 4px; }
-        button {
-          font-family: inherit;
-          font-size: 11.5px;
-          font-weight: 600;
-          padding: 5px 10px;
-          border-radius: 5px;
-          border: 1px solid #dfd3c0;
-          background: #fbf6ee;
-          color: #181414;
-          cursor: pointer;
-        }
-        button:hover:not(:disabled) { border-color: #181414; background: #ffffff; }
-        button:disabled { opacity: 0.55; cursor: not-allowed; }
-        button.picked { background: #181414; color: #ffffff; border-color: #181414; }
-        button.danger { color: #b61e32; border-color: #f5c2c9; background: #fdf1f2; }
-        button.danger:hover:not(:disabled) { background: #d7263d; color: #ffffff; border-color: #d7263d; }
-      </style>
-    `;
-
-    if (state.loading) {
-      shadow.innerHTML = `${css}<div class="card"><div class="head"><div class="head-left">Везилка Mail Guard анализира пораката...</div><span class="mono">clef + qwen4</span></div></div>`;
-      return;
-    }
-
-    if (state.error) {
-      shadow.innerHTML = `${css}<div class="card"><div class="head head-crit"><div class="head-left">Везилка Mail Guard</div></div><div class="body"><p class="summary">${esc(state.error)}</p></div></div>`;
-      return;
-    }
-
-    const e = state.email;
-    const s = Number(e.safety_score || 5);
-    const tier = scoreTier(s);
-    const ex = e.extracted || {};
-    const summary = ex.summary || (e.flags && e.flags[0]) || "Нема детектирани фишинг индикатори.";
-    const flagsHtml = (e.flags || []).length
-      ? `<ul class="flags">${e.flags.slice(0, 4).map(f => `<li>${esc(f)}</li>`).join("")}</ul>`
-      : "";
-
-    let segs = "";
-    for (let i = 1; i <= 10; i++) segs += `<span class="seg ${i <= s ? `on-${tier}` : ""}"></span>`;
-
-    shadow.innerHTML = `${css}
-      <div class="card">
-        <div class="head head-${tier}">
-          <div class="head-left">
-            <span>Везилка Mail Guard</span>
-            <span style="font-weight:500;">— ${verdictText(s)}</span>
-          </div>
-          <div class="score-wrap">
-            <span class="meter">${segs}</span>
-            <span class="mono">${s}/10</span>
-          </div>
-        </div>
-        <div class="body">
-          <p class="summary">${esc(summary)}</p>
-          ${flagsHtml}
-          <div class="foot">
-            <div class="fb-group">
-              <span class="fb-lbl" id="fbMsg">Оцени ја анализата:</span>
-              <button type="button" data-lbl="correct">Точно</button>
-              <button type="button" data-lbl="false_positive">Лажен аларм</button>
-              <button type="button" data-lbl="false_negative">Пропуштен фишинг</button>
-            </div>
-            ${e.id ? `<button type="button" class="danger" id="btnBlock">Блокирај испраќач</button>` : ""}
-          </div>
-        </div>
-      </div>
-    `;
-
-    const fbMsg = shadow.getElementById("fbMsg");
-    shadow.querySelectorAll("button[data-lbl]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const label = btn.getAttribute("data-lbl");
-        shadow.querySelectorAll("button[data-lbl]").forEach(b => (b.disabled = true));
-        const res = await sendBg({
-          type: "SUBMIT_FEEDBACK",
-          feedback: {
-            email_id: e.id || null,
-            sender_name: e.sender_name || "",
-            sender_email: e.sender_email || "",
-            subject: e.subject || "",
-            body: e.body || "",
-            ai_score: s,
-            ai_verdict: e.safety_verdict || "",
-            ai_flags: e.flags || [],
-            user_label: label,
-            reviewer: "always-on-inline",
-          },
-        });
-        if (res.ok) {
-          btn.classList.add("picked");
-          if (fbMsg) fbMsg.textContent = "Зачувано за тренинг";
-        } else {
-          shadow.querySelectorAll("button[data-lbl]").forEach(b => (b.disabled = false));
-          if (fbMsg) fbMsg.textContent = "Грешка при зачувување";
-        }
-      });
-    });
-
-    const blockBtn = shadow.getElementById("btnBlock");
-    if (blockBtn && e.id) {
-      blockBtn.addEventListener("click", async () => {
-        blockBtn.disabled = true;
-        const res = await sendBg({ type: "QUARANTINE_EMAIL", emailId: e.id });
-        blockBtn.textContent = res.ok ? "Блокирано" : "Обиди се пак";
-        if (!res.ok) blockBtn.disabled = false;
-      });
-    }
-  }
-
   async function runAlwaysOnScan() {
     if (!alwaysOn || inFlight) return;
     const scan = scanPage();
     if (scan.mode === "none") return;
 
     if (scan.mode === "inbox") {
-      removeInlinePanel();
       lastEmailSig = "";
       const sig = scan.rows.map(r => `${r.sender_email}|${r.subject}`).join(";;");
       const missingBadges = scan.rows.some(r => !r.el.querySelector(".vz-injected-badge"));
@@ -410,6 +467,13 @@
         if (res.ok && res.data && Array.isArray(res.data.results)) {
           lastInboxSig = sig;
           injectInboxBadges(scan.rows, res.data.results);
+          const list = res.data.results;
+          renderDock({
+            mode: "inbox",
+            crit: list.filter(x => Number(x.score) <= 3).length,
+            warn: list.filter(x => Number(x.score) >= 4 && Number(x.score) <= 6).length,
+            safe: list.filter(x => Number(x.score) >= 7).length,
+          });
         }
       } finally {
         inFlight = false;
@@ -419,18 +483,18 @@
 
     if (scan.mode === "single" && scan.email) {
       const sig = `${scan.email.sender_email}|${scan.email.subject}|${scan.email.body.slice(0, 120)}`;
-      if (sig === lastEmailSig && document.getElementById("vz-inline-panel-host")) return;
+      if (sig === lastEmailSig && currentState.mode === "single") return;
 
       lastEmailSig = sig;
-      mountInlinePanel(scan.anchor, { loading: true });
+      renderDock({ mode: "loading" });
       inFlight = true;
       try {
         const res = await sendBg({ type: "QUICK_CHECK", email: scan.email });
-        if (!alwaysOn) { removeInlinePanel(); return; }
+        if (!alwaysOn) { removeDock(); return; }
         if (res.ok && res.data && res.data.email) {
-          mountInlinePanel(scan.anchor, { email: res.data.email });
+          renderDock({ mode: "single", email: res.data.email });
         } else {
-          mountInlinePanel(scan.anchor, { error: res.error || "Грешка при анализа" });
+          renderDock({ mode: "error", error: res.error || "Грешка при анализа" });
         }
       } finally {
         inFlight = false;
@@ -441,10 +505,11 @@
   function scheduleScan() {
     if (!alwaysOn) return;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(runAlwaysOnScan, 700);
+    debounceTimer = setTimeout(runAlwaysOnScan, 250);
   }
 
   function startObserver() {
+    renderDock({ mode: "idle" });
     if (observer) return;
     observer = new MutationObserver(() => scheduleScan());
     observer.observe(document.body, { childList: true, subtree: true });
@@ -461,7 +526,7 @@
     window.removeEventListener("hashchange", scheduleScan);
     lastInboxSig = "";
     lastEmailSig = "";
-    removeInlinePanel();
+    removeDock();
     removeBadges();
   }
 
