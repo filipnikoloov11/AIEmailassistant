@@ -3,113 +3,324 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Везилка Mail Guard AI</title>
+  <title>Везилка Mail Guard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #fafafa;
       --surface: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #1d4ed8;
-      --safe-bg: #ecfdf5; --safe-fg: #047857; --safe-bd: #6ee7b7;
-      --warn-bg: #fffbeb; --warn-fg: #b45309; --warn-bd: #fcd34d;
-      --crit-bg: #fef2f2; --crit-fg: #b91c1c; --crit-bd: #fca5a5;
+      --subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --ink: #09090b;
+      --ink-2: #3f3f46;
+      --muted: #71717a;
+      --btn: #18181b;
+      --btn-hover: #27272a;
+      --safe-bg: #ecfdf5; --safe-fg: #047857; --safe-bd: #a7f3d0;
+      --warn-bg: #fffbeb; --warn-fg: #b45309; --warn-bd: #fde68a;
+      --crit-bg: #fef2f2; --crit-fg: #dc2626; --crit-bd: #fecaca;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      width: 410px;
+      width: 416px;
       min-width: 360px;
       min-height: 540px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--sans);
       background: var(--bg);
-      color: var(--text);
+      color: var(--ink);
       font-size: 13px;
+      line-height: 1.45;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
     }
     header {
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .brand { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-    .pill {
-      font-size: 11px; background: #1e293b; color: #cbd5e1;
-      padding: 3px 8px; border-radius: 999px; display: flex; align-items: center; gap: 5px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: -0.015em;
+      color: var(--ink);
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
-    .dot.off { background: #ef4444; }
-    .tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--ink);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .telemetry {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+    .dot.off { background: #dc2626; }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 10px;
+      gap: 4px;
+    }
     .tab {
-      flex: 1; text-align: center; padding: 9px; cursor: pointer;
-      font-weight: 600; font-size: 12px; color: var(--muted); border-bottom: 2px solid transparent;
+      padding: 9px 10px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease;
     }
-    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-    .panel { padding: 12px 14px; }
+    .tab:hover { color: var(--ink); }
+    .tab.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+    .panel { padding: 14px; }
     .hidden { display: none; }
-    label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin: 8px 0 3px; }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin: 10px 0 4px;
+      letter-spacing: 0.01em;
+    }
     input, textarea {
-      width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1;
-      border-radius: 6px; font-family: inherit; font-size: 12.5px; background: #fff;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      color: var(--ink);
+      background: var(--surface);
+      transition: border-color 0.15s ease;
     }
+    input:focus, textarea:focus { border-color: var(--ink); outline: none; }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
     button {
-      font-family: inherit; cursor: pointer; border: 1px solid transparent;
-      border-radius: 7px; font-weight: 600; font-size: 12.5px; padding: 8px 12px;
+      font-family: var(--sans);
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 7px 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; width: 100%; margin-top: 10px; }
-    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
-    .btn-danger { background: #dc2626; color: #fff; }
-    .btn-sm { padding: 6px 10px; font-size: 11.5px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--btn); color: #fff; width: 100%; margin-top: 10px; }
+    .btn-primary:hover:not(:disabled) { background: var(--btn-hover); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover:not(:disabled) { background: var(--subtle); }
+    .btn-danger { background: var(--surface); color: var(--crit-fg); border-color: var(--crit-bd); }
+    .btn-danger:hover:not(:disabled) { background: var(--crit-bg); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; }
+
     .scanning-box {
-      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
-      border-radius: 10px; padding: 16px; text-align: center; font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
     }
-    .result-card { padding: 14px; border-radius: 10px; border: 2px solid; }
-    .res-safe { background: var(--safe-bg); border-color: var(--safe-bd); color: var(--safe-fg); }
-    .res-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-fg); }
-    .res-crit { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit-fg); }
-    .verdict-title { font-weight: 800; font-size: 15.5px; display: flex; justify-content: space-between; align-items: center; }
-    .verdict-sub { font-size: 12px; margin-top: 3px; opacity: 0.9; }
-    .kv {
-      background: rgba(255,255,255,0.88); border-radius: 6px; padding: 9px 10px;
-      margin-top: 10px; font-size: 12px; color: var(--text); line-height: 1.5;
+
+    /* Precision verdict card: hairline border + top severity strip */
+    .verdict-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
     }
-    ul.flags { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.45; }
+    .verdict-strip {
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .strip-safe { background: var(--safe-bg); color: var(--safe-fg); border-bottom-color: var(--safe-bd); }
+    .strip-warn { background: var(--warn-bg); color: var(--warn-fg); border-bottom-color: var(--warn-bd); }
+    .strip-crit { background: var(--crit-bg); color: var(--crit-fg); border-bottom-color: var(--crit-bd); }
+
+    .verdict-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; }
+    .score-mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid currentColor;
+    }
+    .verdict-body { padding: 12px 13px; }
+    .meta-line {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+    .summary-text {
+      font-size: 12.5px;
+      color: var(--ink);
+      margin: 0 0 8px;
+      line-height: 1.5;
+    }
+    .rec-bar {
+      font-size: 11.5px;
+      color: var(--ink-2);
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 9px;
+      margin-bottom: 10px;
+    }
+    ul.flags {
+      margin: 0 0 12px;
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.45;
+    }
+    ul.flags li { margin-bottom: 4px; }
+    .card-actions { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    /* Compact summary strip for inbox scan */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .kpi-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .kpi-crit { color: var(--crit-fg); }
+    .kpi-warn { color: var(--warn-fg); }
+    .kpi-safe { color: var(--safe-fg); }
+
     .inbox-item {
-      background: #fff; border: 1px solid var(--border); border-radius: 8px;
-      padding: 9px 10px; margin-bottom: 8px; cursor: pointer;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
     }
-    .inbox-item:hover { border-color: #93c5fd; }
-    .badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .inbox-item:hover { border-color: var(--ink); }
+    .badge {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+    .res-safe { background: var(--safe-bg); color: var(--safe-fg); border-color: var(--safe-bd); }
+    .res-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .res-crit { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+
     details.manual-box {
-      margin-top: 12px; background: #fff; border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 10px;
+      margin-top: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 11px;
     }
-    details.manual-box summary { cursor: pointer; font-weight: 600; font-size: 12px; color: #334155; }
+    details.manual-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
     .footer-bar {
-      padding: 8px 14px; border-top: 1px solid var(--border); background: #fff;
-      display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted);
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
     }
-    a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    a { color: var(--ink); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    a:hover { text-decoration: underline; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">Везилка Mail Guard AI</div>
-    <div class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Проверка...</span></div>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </span>
+      <span>Везилка Mail Guard</span>
+    </div>
+    <div class="telemetry">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">checking</span>
+    </div>
   </header>
 
-  <div class="tabs">
-    <div class="tab active" id="tabScan" data-tab="scan">AI Проверка</div>
-    <div class="tab" id="tabInbox" data-tab="inbox">Последни проверки</div>
-    <div class="tab" id="tabSettings" data-tab="settings">Сервер</div>
+  <div class="tabs" role="tablist">
+    <div class="tab active" id="tabScan" data-tab="scan" role="tab">Инспекција</div>
+    <div class="tab" id="tabInbox" data-tab="inbox" role="tab">Историја</div>
+    <div class="tab" id="tabSettings" data-tab="settings" role="tab">Сервер</div>
   </div>
 
   <!-- Tab 1: Auto-Scan + Manual Check -->
@@ -119,27 +330,30 @@
     </div>
 
     <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-      <button class="btn-secondary btn-sm" id="btnAutoFill">↻ Повтори скенирање</button>
+      <button class="btn-secondary btn-sm" id="btnAutoFill" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        Повтори скенирање
+      </button>
     </div>
 
     <details class="manual-box" id="manualDetails">
-      <summary>Рачна проверка на мејл (Paste & Check)</summary>
-      <form id="scanForm" style="margin-top:8px;">
+      <summary>Рачна проверка на текст</summary>
+      <form id="scanForm" style="margin-top:6px;">
         <div class="row2">
           <div>
-            <label>Испраќач (Име)</label>
+            <label for="sender_name">Испраќач</label>
             <input type="text" id="sender_name" placeholder="Google Security" />
           </div>
           <div>
-            <label>Е-пошта</label>
+            <label for="sender_email">Е-пошта</label>
             <input type="email" id="sender_email" placeholder="alert@example.com" />
           </div>
         </div>
-        <label>Наслов (Subject)</label>
-        <input type="text" id="subject" required placeholder="Verify your account immediately..." />
-        <label>Содржина на мејлот (Body)</label>
-        <textarea id="body" rows="3" placeholder="Залепи го текстот од мејлот..."></textarea>
-        <button type="submit" class="btn-primary" id="btnAnalyze">Провери со AI агент (Qwen4)</button>
+        <label for="subject">Наслов</label>
+        <input type="text" id="subject" required placeholder="Наслов на пораката" />
+        <label for="body">Содржина</label>
+        <textarea id="body" rows="3" placeholder="Залепи текст од мејл..."></textarea>
+        <button type="submit" class="btn-primary" id="btnAnalyze">Анализирај со Qwen4</button>
       </form>
     </details>
   </div>
@@ -151,22 +365,25 @@
 
   <!-- Tab 3: Server Settings -->
   <div class="panel hidden" id="panelSettings">
-    <label>Везилка Backend URL (Локално или RepoRun)</label>
-    <input type="text" id="apiBaseInput" value="https://team69--ajhak.reporun.finki.net.mk" />
+    <label for="apiBaseInput">Backend URL (RepoRun или локално)</label>
+    <input type="text" id="apiBaseInput" class="mono" value="https://team69--ajhak.reporun.finki.net.mk" />
     <div style="display:flex; gap:6px; margin-top:8px;">
-      <button class="btn-secondary btn-sm" id="btnPresetLocal">Localhost :8000</button>
-      <button class="btn-secondary btn-sm" id="btnPresetRepoRun">RepoRun team69</button>
+      <button class="btn-secondary btn-sm" id="btnPresetRepoRun" type="button">RepoRun team69</button>
+      <button class="btn-secondary btn-sm" id="btnPresetLocal" type="button">Localhost :8000</button>
     </div>
-    <button class="btn-primary" id="btnSaveSettings">Зачувај и тестирај врска</button>
+    <button class="btn-primary" id="btnSaveSettings" type="button">Зачувај и тестирај</button>
     <p id="settingsMsg" style="font-size:11.5px; color:var(--muted); margin-top:8px;"></p>
-    <p style="font-size:11.5px; color:var(--muted); margin-top:6px;">
-      API клучевите (<code>LITELLM_API_KEY</code>) никогаш не се чуваат во екстензијата — сите AI проверки одат преку вашиот сервер.
+    <p style="font-size:11px; color:var(--muted); margin-top:6px; line-height:1.45;">
+      API клучевите остануваат исклучиво на серверот; екстензијата испраќа само метаподатоци и текст на мејлот.
     </p>
   </div>
 
   <div class="footer-bar">
-    <span>AI Anti-Phishing · 1/10 – 10/10</span>
-    <a href="#" id="openFullApp">Отвори Dashboard ↗</a>
+    <span class="mono">scale 1–10</span>
+    <a href="#" id="openFullApp">
+      Конзола
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+    </a>
   </div>
 
   <script src="popup.js"></script>

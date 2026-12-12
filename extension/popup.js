@@ -1,5 +1,12 @@
 let API_BASE = "https://team69--ajhak.reporun.finki.net.mk";
 
+const ICONS = {
+  crit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+  warn: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  safe: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  scan: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+};
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -13,11 +20,11 @@ function scoreClass(score) {
   return "safe";
 }
 
-function verdictHeadline(score) {
+function verdictLabel(score) {
   const n = Number(score || 5);
-  if (n <= 3) return "🛑 ФИШИНГ / ОПАСЕН";
-  if (n <= 6) return "⚠️ СОМНИТЕЛЕН МЕЈЛ";
-  return "✅ СИГУРЕН МЕЈЛ";
+  if (n <= 3) return "Критичен ризик / Фишинг";
+  if (n <= 6) return "Потребна проверка";
+  return "Потврдено безбеден";
 }
 
 function fetchOpts(extra = {}) {
@@ -62,14 +69,19 @@ async function checkHealth() {
   const txt = document.getElementById("statusText");
   try {
     const res = await fetch(`${API_BASE}/health`, fetchOpts());
+    if (res.status === 401) {
+      dot.classList.add("off");
+      txt.textContent = "login 401";
+      return;
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data || data.status !== "ok") throw new Error("Unhealthy");
     dot.classList.remove("off");
-    txt.textContent = `${data.qwen_model || "AI"} · OK`;
+    txt.textContent = `${data.qwen_model || "qwen4"} · live`;
   } catch {
     dot.classList.add("off");
-    txt.textContent = "Офлајн";
+    txt.textContent = "offline";
   }
 }
 
@@ -90,7 +102,7 @@ async function loadRecent() {
     const data = await res.json();
     const list = (data.emails || []).slice(0, 8);
     if (!list.length) {
-      box.textContent = "Нема проверени мејлови.";
+      box.textContent = "Нема евидентирани проверки.";
       return;
     }
     box.innerHTML = list.map(e => {
@@ -101,10 +113,10 @@ async function loadRecent() {
         <div class="inbox-item">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <strong style="font-size:12.5px;">${esc(e.sender_name)}</strong>
-            <span class="badge res-${cls}">${s}/10 · ${esc(cat)}</span>
+            <span class="badge res-${cls}">${s}/10</span>
           </div>
-          <div style="font-size:12px; color:#334155; margin-top:3px;">${esc(e.subject)}</div>
-          <div style="font-size:11px; color:#64748b; margin-top:2px;">${esc(e.sender_email)}</div>
+          <div style="font-size:12px; color:#27272a; margin-top:2px;">${esc(e.subject)}</div>
+          <div class="mono" style="font-size:10.5px; color:#71717a; margin-top:3px;">${esc(e.sender_email)} · ${esc(cat)}</div>
         </div>`;
     }).join("");
     box.querySelectorAll(".inbox-item").forEach(el => {
@@ -124,13 +136,11 @@ function openUrl(url) {
   }
 }
 
-// Injected into any webmail tab: scans visible inbox rows OR open email
 function pageScanFn() {
   document.querySelectorAll("[data-vz-idx]").forEach(el => el.removeAttribute("data-vz-idx"));
   const isVisible = el => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
   const host = window.location.hostname;
 
-  // 1. Test-mail inbox rows
   const testRows = Array.from(document.querySelectorAll('[data-vezilka-row="1"]')).filter(isVisible);
   if (testRows.length > 0) {
     return {
@@ -149,7 +159,6 @@ function pageScanFn() {
     };
   }
 
-  // 2. Gmail
   if (host.includes("mail.google.com")) {
     const openSubj = Array.from(document.querySelectorAll("h2.hP")).find(isVisible);
     if (openSubj) {
@@ -192,7 +201,6 @@ function pageScanFn() {
     }
   }
 
-  // 3. Outlook Web (single reading pane OR inbox list)
   if (host.includes("outlook.")) {
     const bodyEl = Array.from(document.querySelectorAll('[aria-label="Message body"], .UniqueMessageBody')).find(isVisible);
     if (bodyEl && bodyEl.innerText.trim().length > 20) {
@@ -230,7 +238,6 @@ function pageScanFn() {
     }
   }
 
-  // 4. Other webmail providers (Yahoo, Roundcube, Proton, Zoho)
   const genericListSel = '[data-test-id="message-list-item"], tr.message, [data-testid="message-item"], .zmList';
   const otherRows = Array.from(document.querySelectorAll(genericListSel)).filter(isVisible).slice(0, 100);
   if (otherRows.length > 0) {
@@ -253,7 +260,6 @@ function pageScanFn() {
     };
   }
 
-  // 5. Open test-mail detail OR universal visible-text fallback on any site
   const elName = document.getElementById("vezilka-sender-name");
   const elEmail = document.getElementById("vezilka-sender-email");
   const elSubj = document.getElementById("vezilka-subject");
@@ -288,7 +294,6 @@ function pageScanFn() {
   return { mode: "none" };
 }
 
-// Injected into the email provider tab: stamps colored 1/10 .. 10/10 badges into visible slots!
 function pageInjectBadgesFn(scoredRows) {
   document.querySelectorAll(".vz-injected-badge").forEach(b => b.remove());
   const isVisible = el => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
@@ -299,25 +304,26 @@ function pageInjectBadgesFn(scoredRows) {
 
     const s = Number(item.score || 5);
     const bg = s <= 3 ? "#fef2f2" : s <= 6 ? "#fffbeb" : "#ecfdf5";
-    const fg = s <= 3 ? "#b91c1c" : s <= 6 ? "#b45309" : "#047857";
-    const bd = s <= 3 ? "#fca5a5" : s <= 6 ? "#fcd34d" : "#6ee7b7";
+    const fg = s <= 3 ? "#dc2626" : s <= 6 ? "#b45309" : "#047857";
+    const bd = s <= 3 ? "#fecaca" : s <= 6 ? "#fde68a" : "#a7f3d0";
 
     const badge = document.createElement("span");
     badge.className = "vz-injected-badge";
     badge.textContent = `${s}/10`;
-    badge.title = `Везилка Mail Guard AI (${s}/10 · ${item.verdict}): ${item.reason}`;
+    badge.title = `Vezilka Mail Guard (${s}/10 · ${item.verdict}): ${item.reason}`;
     badge.style.cssText = [
       `display:inline-flex`,
       `align-items:center`,
       `justify-content:center`,
       `flex-shrink:0`,
-      `padding:2px 7px`,
+      `padding:1px 6px`,
       `margin:0 6px 0 0`,
-      `border-radius:999px`,
+      `border-radius:4px`,
       `font-size:11px`,
-      `font-weight:800`,
-      `line-height:1.2`,
-      `font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`,
+      `font-weight:700`,
+      `font-variant-numeric:tabular-nums`,
+      `line-height:1.3`,
+      `font-family:ui-monospace,SFMono-Regular,Menlo,monospace`,
       `background:${bg}`,
       `color:${fg}`,
       `border:1px solid ${bd}`,
@@ -338,29 +344,30 @@ function renderSingleResult(e, cached = false) {
   const ex = e.extracted || {};
   const category = ex.category || e.safety_verdict || "Email";
   const summary = ex.summary || (e.flags && e.flags[0]) || "Нема детектирани фишинг индикатори.";
-  const action = ex.recommended_action || (s <= 3 ? "Не кликајте линкови — Карантин" : "Безбеден за читање");
+  const action = ex.recommended_action || (s <= 3 ? "Не кликајте линкови — преместете во карантин" : "Безбеден за читање");
 
   const flagsHtml = (e.flags || []).length
     ? `<ul class="flags">${e.flags.slice(0, 5).map(f => `<li>${esc(f)}</li>`).join("")}</ul>`
-    : `<div style="margin-top:8px; font-size:12px; font-weight:600;">✓ Нема детектирани фишинг или сомнителни сигнали.</div>`;
+    : `<div style="margin-bottom:10px; font-size:12px; color:#52525b;">Нема детектирани индикатори за фишинг или лажно претставување.</div>`;
 
   document.getElementById("resultContainer").innerHTML = `
-    <div class="result-card res-${cls}">
-      <div class="verdict-title">
-        <span>${verdictHeadline(s)}</span>
-        <span>${s}/10</span>
+    <div class="verdict-card">
+      <div class="verdict-strip strip-${cls}">
+        <div class="verdict-left">
+          ${ICONS[cls]}
+          <span>${verdictLabel(s)}</span>
+        </div>
+        <span class="score-mono">${s} / 10</span>
       </div>
-      <div class="verdict-sub">
-        ${esc(e.sender_name)} &lt;${esc(e.sender_email)}&gt; · ${esc(category)} ${cached ? "(кеширано)" : "(live Qwen4)"}
-      </div>
-      <div class="kv">
-        <strong>AI Оценка:</strong> ${esc(summary)}<br/>
-        <strong>Препорака:</strong> ${esc(action)}
-      </div>
-      ${flagsHtml}
-      <div style="display:flex; gap:6px; margin-top:12px;">
-        ${e.id ? `<button class="btn-danger btn-sm" id="btnQuarantineRes">Блокирај / Карантин</button>` : ""}
-        <button class="btn-secondary btn-sm" style="flex:1;" id="btnOpenDash">Отвори Dashboard ↗</button>
+      <div class="verdict-body">
+        <div class="meta-line">${esc(e.sender_email || e.sender_name)} · ${esc(category)} · ${cached ? "cached" : "qwen4"}</div>
+        <p class="summary-text">${esc(summary)}</p>
+        <div class="rec-bar"><strong>Препорака:</strong> ${esc(action)}</div>
+        ${flagsHtml}
+        <div class="card-actions">
+          ${e.id ? `<button class="btn-danger btn-sm" id="btnQuarantineRes" type="button">Блокирај</button>` : ""}
+          <button class="btn-secondary btn-sm" style="flex:1;" id="btnOpenDash" type="button">Отвори во Конзола</button>
+        </div>
       </div>
     </div>`;
 
@@ -372,13 +379,13 @@ function renderSingleResult(e, cached = false) {
         const res = await fetch(`${API_BASE}/api/emails/${encodeURIComponent(e.id)}/quarantine`, fetchOpts({
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actor: "Mail Guard Extension", reason: "Означен како фишинг преку екстензија" }),
+          body: JSON.stringify({ actor: "Mail Guard Extension", reason: "Пријавен фишинг преку екстензија" }),
         }));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        qBtn.textContent = "Блокирано ✓";
+        qBtn.textContent = "Блокирано";
       } catch {
         qBtn.disabled = false;
-        qBtn.textContent = "Грешка — обиди се пак";
+        qBtn.textContent = "Обиди се пак";
       }
     });
   }
@@ -390,7 +397,7 @@ function renderInboxSummary(scoredRows) {
   const warn = scoredRows.filter(r => Number(r.score) >= 4 && Number(r.score) <= 6).length;
   const safe = scoredRows.filter(r => Number(r.score) >= 7).length;
 
-  const listHtml = scoredRows.slice(0, 8).map(r => {
+  const listHtml = scoredRows.slice(0, 7).map(r => {
     const s = Number(r.score || 5);
     const cls = scoreClass(s);
     return `
@@ -399,15 +406,16 @@ function renderInboxSummary(scoredRows) {
           <strong style="font-size:12px;">${esc(r.sender_name || r.sender_email || "Непознат")}</strong>
           <span class="badge res-${cls}">${s}/10</span>
         </div>
-        <div style="font-size:11.5px; color:#334155; margin-top:2px;">${esc(r.subject)}</div>
-        <div style="font-size:11px; color:#64748b; margin-top:2px;">${esc(r.reason)}</div>
+        <div style="font-size:11.5px; color:#27272a; margin-top:2px;">${esc(r.subject)}</div>
+        <div style="font-size:11px; color:#71717a; margin-top:2px;">${esc(r.reason)}</div>
       </div>`;
   }).join("");
 
   document.getElementById("resultContainer").innerHTML = `
-    <div style="background:#ecfdf5; border:1px solid #6ee7b7; color:#065f46; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:12.5px;">
-      <strong>✓ Означени сите ${scoredRows.length} видливи мејлови!</strong><br/>
-      🛑 Фишинг: <strong>${crit}</strong> · ⚠️ Сомнителни: <strong>${warn}</strong> · ✅ Сигурни: <strong>${safe}</strong>
+    <div class="kpi-strip">
+      <div class="kpi-cell"><div class="kpi-label">Критични</div><div class="kpi-val kpi-crit">${crit}</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Сомнителни</div><div class="kpi-val kpi-warn">${warn}</div></div>
+      <div class="kpi-cell"><div class="kpi-label">Сигурни</div><div class="kpi-val kpi-safe">${safe}</div></div>
     </div>
     ${listHtml}
   `;
@@ -415,10 +423,10 @@ function renderInboxSummary(scoredRows) {
 
 async function autoScanCurrentTab() {
   const box = document.getElementById("resultContainer");
-  box.innerHTML = `<div class="scanning-box">⏳ Скенирам мејлови на активниот таб...</div>`;
+  box.innerHTML = `<div class="scanning-box">${ICONS.scan}<span>Скенирање на активниот таб...</span></div>`;
 
   if (typeof chrome === "undefined" || !chrome.tabs) {
-    box.innerHTML = `<div class="scanning-box">Отвори преку Firefox/Brave екстензијата.</div>`;
+    box.innerHTML = `<div class="scanning-box">Отвори преку инсталираната екстензија.</div>`;
     return;
   }
 
@@ -436,9 +444,7 @@ async function autoScanCurrentTab() {
     const scan = results && results[0] ? results[0].result : null;
 
     if (!scan || scan.mode === "none") {
-      box.innerHTML = `<div class="scanning-box" style="background:#f8fafc; color:#475569; border-color:#cbd5e1;">
-        Отвори <strong>Gmail, Outlook, Yahoo, Roundcube, Proton</strong> или кој било мејл за инстант AI проверка (1/10 – 10/10).
-      </div>`;
+      box.innerHTML = `<div class="scanning-box">Отвори Gmail, Outlook, Yahoo, Roundcube или Proton за автоматска инспекција.</div>`;
       return;
     }
 
@@ -448,6 +454,7 @@ async function autoScanCurrentTab() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: scan.rows }),
       }));
+      if (apiRes.status === 401) throw new Error("Потребна е најава на RepoRun (HTTP 401)");
       const data = await apiRes.json();
       if (!apiRes.ok) throw new Error(data.detail || `HTTP ${apiRes.status}`);
 
@@ -473,18 +480,27 @@ async function autoScanCurrentTab() {
       document.getElementById("subject").value = resp.subject || "";
       document.getElementById("body").value = resp.body || "";
 
-      box.innerHTML = `<div class="scanning-box">🔍 Qwen4 AI проверува: <strong>${esc(resp.sender_email || resp.subject)}</strong>...</div>`;
+      box.innerHTML = `<div class="scanning-box">${ICONS.scan}<span>Qwen4 анализира: <strong class="mono">${esc(resp.sender_email || resp.subject)}</strong></span></div>`;
       const apiRes = await fetch(`${API_BASE}/api/emails/quick-check`, fetchOpts({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(resp),
       }));
+      if (apiRes.status === 401) throw new Error("Потребна е најава на RepoRun (HTTP 401)");
       const data = await apiRes.json();
       if (!apiRes.ok) throw new Error(data.detail || `HTTP ${apiRes.status}`);
       renderSingleResult(data.email, data.cached);
     }
   } catch (err) {
-    box.innerHTML = `<div class="result-card res-crit">Грешка при скенирање: ${esc(err.message)}</div>`;
+    box.innerHTML = `
+      <div class="verdict-card">
+        <div class="verdict-strip strip-crit">
+          <div class="verdict-left">${ICONS.crit}<span>Грешка при скенирање</span></div>
+        </div>
+        <div class="verdict-body">
+          <p class="summary-text">${esc(err.message)}</p>
+        </div>
+      </div>`;
   }
 }
 
@@ -515,7 +531,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       msg.textContent = "Внеси валиден http:// или https:// URL.";
       return;
     }
-    msg.textContent = "Зачувано!";
+    msg.textContent = "Зачувано.";
     await checkHealth();
   });
 
@@ -523,7 +539,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ev.preventDefault();
     const btn = document.getElementById("btnAnalyze");
     btn.disabled = true;
-    btn.textContent = "AI проверува (Qwen4)...";
+    btn.textContent = "Анализирам...";
     try {
       const payload = {
         sender_name: document.getElementById("sender_name").value,
@@ -536,16 +552,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       }));
+      if (res.status === 401) throw new Error("Потребна е најава на RepoRun (HTTP 401)");
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       document.getElementById("manualDetails").open = false;
       renderSingleResult(data.email, data.cached);
     } catch (err) {
-      document.getElementById("resultContainer").innerHTML =
-        `<div class="result-card res-crit">Грешка: ${esc(err.message)}</div>`;
+      document.getElementById("resultContainer").innerHTML = `
+        <div class="verdict-card">
+          <div class="verdict-strip strip-crit"><div class="verdict-left">${ICONS.crit}<span>Грешка</span></div></div>
+          <div class="verdict-body"><p class="summary-text">${esc(err.message)}</p></div>
+        </div>`;
     } finally {
       btn.disabled = false;
-      btn.textContent = "Провери со AI агент (Qwen4)";
+      btn.textContent = "Анализирај со Qwen4";
     }
   });
 });
